@@ -145,7 +145,10 @@ function Get-ProductDbPath([string]$File) {
     try { $bytes = [IO.File]::ReadAllBytes($File) } catch { return @() }
     $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes)
     $paths = @()
-    foreach ($m in [regex]::Matches($text, '(?<![A-Za-z0-9])[A-Za-z]:[\\/]')) {
+    # No lookbehind here: the byte before the drive letter is the length, and it
+    # may well read as a letter or digit. A false hit (the "s:/" of "https://")
+    # fails the length checks or Test-WowBase later.
+    foreach ($m in [regex]::Matches($text, '[A-Za-z]:[\\/]')) {
         $i = $m.Index
         if ($i -lt 1) { continue }
         $len = [int]$bytes[$i - 1]

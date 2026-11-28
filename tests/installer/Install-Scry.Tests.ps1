@@ -86,6 +86,15 @@ Describe 'Get-ProductDbPath' {
 
         Get-ProductDbPath $file | Should -Be @($short, $long)
     }
+    It 'finds a path whose length byte is a letter or digit' {
+        # 49 chars: the varint in front of it is 0x31, i.e. '1' in the decoded text
+        $path = 'D:/Program Files (x86)/Blizzard/World of Warcraft'
+        $path.Length | Should -Be 49
+        $bytes = [byte[]](@(0x22, [byte]$path.Length) + [Text.Encoding]::ASCII.GetBytes($path))
+        $file = Join-Path $TestDrive 'letter-length.db'
+        [IO.File]::WriteAllBytes($file, $bytes)
+        Get-ProductDbPath $file | Should -Be @($path)
+    }
     It 'does not take the end of a URL for a drive letter' {
         $url = 'https://example.invalid/x'
         $bytes = [byte[]](@(0x0a, [byte]$url.Length) + [Text.Encoding]::ASCII.GetBytes($url))
@@ -321,6 +330,13 @@ Describe 'The script file' {
         $pwsh = (Get-Process -Id $PID).Path
         & $pwsh -NoProfile -NonInteractive -File $script:Installer -WowDir "$TestDrive/no-wow" *> $null
         $LASTEXITCODE | Should -Be 1
+    }
+
+    It 'has a .cmd wrapper that binds its arguments as parameters, not as code' {
+        # Spliced into a -Command string, -WowDir "C:\Program Files (x86)\..." would run (x86) as a command.
+        $lines = @(Get-Content (Join-Path $PSScriptRoot '../../installer/Install-Scry.cmd') | Where-Object { $_ -match '%\*' })
+        $lines.Count | Should -Be 1
+        $lines[0] | Should -Match '-File "%SCRY_PS1%" %\*$'
     }
 
     It 'is published with every release, with its checksum' {
