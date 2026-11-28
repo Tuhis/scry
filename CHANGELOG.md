@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Tuhis/scry/compare/v0.2.0...v0.3.0) (2026-11-28)
+
+
+### Features
+
+* player installer that finds WoW and installs/updates Scry ([#15](https://github.com/Tuhis/scry/issues/15)) ([fcea882](https://github.com/Tuhis/scry/commit/fcea8829fe5d5ec858e16edaa2a1ee3eaf5bdf85))
+
 ## [0.2.0](https://github.com/Tuhis/scry/compare/v0.1.1...v0.2.0) (2026-11-27)
 
 
