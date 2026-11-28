@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/Tuhis/scry/compare/v0.3.0...v0.3.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **installer:** write installedAt with colons in every locale, explain a swallowed -WowDir ([#17](https://github.com/Tuhis/scry/issues/17)) ([98d37ca](https://github.com/Tuhis/scry/commit/98d37cac4ec281a25a28121ec0ce0090c289527e))
+
 ## [0.3.0](https://github.com/Tuhis/scry/compare/v0.2.0...v0.3.0) (2026-11-28)
 
 
