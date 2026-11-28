@@ -217,6 +217,11 @@ function Select-WowFolder {
 
 function Resolve-WowDir([string]$Given, [switch]$Yes) {
     if ($Given) {
+        # powershell.exe -File (and so Install-Scry.cmd) reads \" as an escaped
+        # quote: -WowDir "D:\WoW\" -Force arrives as the one value D:\WoW" -Force.
+        if ($Given -match '"\s+-') {
+            throw "-WowDir swallowed the options after it ('$Given'). Remove the backslash at the end of the quoted folder: -WowDir `"$(($Given -replace '"\s+-.*$', '') -replace '[\\/]+$', '')`"."
+        }
         $base = ConvertTo-WowBase $Given
         if (-not (Test-WowBase $base)) {
             throw "'$Given' does not contain a $($script:Flavor) folder. Give the World of Warcraft folder, e.g. -WowDir 'C:\Program Files (x86)\World of Warcraft'."
@@ -427,7 +432,8 @@ function Invoke-ScryInstaller {
         }
         [IO.File]::WriteAllText((Join-Path $source $script:InstallMarker), (@{
                     version     = $release.Version
-                    installedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+                    # Invariant culture: ':' in a format is the culture's time separator ('.' in Finnish).
+                    installedAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
                     source      = "https://github.com/$Repository"
                 } | ConvertTo-Json))
 

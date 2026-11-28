@@ -68,7 +68,8 @@ make the script ask (or take the first with `-Yes`), none opens a folder picker.
    `.Scry.new` to `Scry`, delete `.Scry.old`. If the second rename fails, the old
    folder is put back. Whole-folder swaps also drop files that a new version
    no longer has.
-7. Write `AddOns\Scry\.scry-install.json` (`version`, `installedAt`, `source`).
+7. Write `AddOns\Scry\.scry-install.json` (`version`, `installedAt` as UTC
+   `yyyy-MM-ddTHH:mm:ssZ`, `source`).
 
 `WTF\` (SavedVariables, including `Scry.lua`) is never read or written.
 
@@ -91,6 +92,28 @@ make the script ask (or take the first with `-Yes`), none opens a folder picker.
 - Offline, by `./dev check` (pwsh 7 on Linux in the toolchain container):
   lint and 5.1 compatibility, and the Pester tests for detection logic, install,
   update, rollback, hash and version checks, and uninstall.
-- On a real Windows machine: only the registry value above. Running the
-  script on Windows PowerShell 5.1 against a real release is pending; it needs a
-  release made after this installer was added (one with `SHA256SUMS`).
+- On a real Windows machine, Windows PowerShell 5.1.26100, Finnish locale
+  (2026-11-28), with the released v0.3.0 script and real downloads from GitHub:
+  - Against the real install, `-Check` only: the game was found through its
+    running process and the `./dev deploy` build was reported; nothing changed.
+  - Against a stand-in WoW folder (a path with spaces and parentheses): fresh
+    install, "up to date", `-Force` reinstall (a stale file was dropped),
+    `-Version 0.2.0` refused (no `SHA256SUMS`), the developer build guard for
+    install and uninstall, a locked `Scry.toc` (error, old addon intact),
+    `-Uninstall` (SavedVariables untouched), and both one-liner forms.
+  - That run found two bugs, fixed since: `installedAt` was written with the
+    locale's time separator (`21.57.09`), and a quoted `-WowDir` ending in a
+    backslash swallowed the options after it (see below).
+- Not yet run on a real machine: the folder picker, the prompts (several
+  installations, major version), `product.db` parsing against a real file,
+  the double-click `Install-Scry.cmd`, and a real install over the real game
+  folder.
+
+## Known quirk: `-WowDir "...\"`
+
+Through `powershell.exe -File`, and so through `Install-Scry.cmd`, a quoted
+argument ending in a backslash (`-WowDir "D:\World of Warcraft\" -Force`) has
+its closing quote escaped by Windows' argument rules: the folder and all
+options after it arrive as one value. The script cannot undo that; it
+recognises the pattern and says to drop the trailing backslash. A trailing
+backslash with nothing after it works (the stray quote is trimmed).

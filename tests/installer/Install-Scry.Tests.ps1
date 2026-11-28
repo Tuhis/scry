@@ -165,6 +165,11 @@ Describe 'Resolve-WowDir' {
     It 'rejects a given folder without _forever_' {
         { Resolve-WowDir (Join-Path $TestDrive 'nothing-here') } | Should -Throw '*does not contain a _forever_ folder*'
     }
+    It 'explains a quoted folder ending in a backslash, which swallows the options after it' {
+        $base = New-FakeWow 'swallow'
+        { Resolve-WowDir "$base\`" -Force" } | Should -Throw '*Remove the backslash at the end*'
+        Resolve-WowDir "$base`"" | Should -Be $base
+    }
     It 'asks which installation to use when there are several' {
         Mock Find-WowInstall { @([pscustomobject]@{ Path = 'one'; Source = 'registry' }, [pscustomobject]@{ Path = 'two'; Source = 'common folder' }) }
         Mock Read-Answer { '2' }
@@ -211,8 +216,24 @@ Describe 'Invoke-ScryInstaller' {
         Get-AddonVersion $target | Should -Be '0.3.0'
         $marker = Get-Content -LiteralPath (Join-Path $target '.scry-install.json') -Raw | ConvertFrom-Json
         $marker.version | Should -Be '0.3.0'
+        $marker.source | Should -Be 'https://github.com/Tuhis/scry'
         (Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json).wowDir | Should -Be $base
         @(Get-ChildItem -LiteralPath $addons -Force).Name | Should -Be @('Scry')
+    }
+
+    It 'writes installedAt with colons in a culture whose time separator is a dot' {
+        Use-Release (New-FakeRelease '0.3.0')
+        $before = [Globalization.CultureInfo]::CurrentCulture
+        try {
+            $fi = [Globalization.CultureInfo]::new('fi-FI')
+            $fi.DateTimeFormat.TimeSeparator = '.'
+            [Globalization.CultureInfo]::CurrentCulture = $fi
+            Invoke-ScryInstaller -WowDir $base
+        } finally {
+            [Globalization.CultureInfo]::CurrentCulture = $before
+        }
+        Get-Content -LiteralPath (Join-Path $target '.scry-install.json') -Raw |
+            Should -Match '"installedAt":\s*"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"'
     }
 
     It 'updates: removes files the new version no longer has and never touches recorded data' {
