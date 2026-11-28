@@ -57,6 +57,8 @@ Describe 'ConvertTo-WowBase' {
     It 'strips the flavor folder that the Blizzard registry value points at' {
         ConvertTo-WowBase 'C:\Program Files (x86)\World of Warcraft\_forever_\' | Should -Be 'C:\Program Files (x86)\World of Warcraft'
         ConvertTo-WowBase 'D:\Games\World of Warcraft\_retail_' | Should -Be 'D:\Games\World of Warcraft'
+        ConvertTo-WowBase 'C:\World of Warcraft\_classic_era_\' | Should -Be 'C:\World of Warcraft'
+        ConvertTo-WowBase 'C:\World of Warcraft\_classic_ptr_' | Should -Be 'C:\World of Warcraft'
     }
     It 'keeps a base folder, handles forward slashes and quotes' {
         ConvertTo-WowBase 'C:/Program Files (x86)/World of Warcraft' | Should -Be 'C:/Program Files (x86)/World of Warcraft'
@@ -83,6 +85,13 @@ Describe 'Get-ProductDbPath' {
         [IO.File]::WriteAllBytes($file, $bytes.ToArray())
 
         Get-ProductDbPath $file | Should -Be @($short, $long)
+    }
+    It 'does not take the end of a URL for a drive letter' {
+        $url = 'https://example.invalid/x'
+        $bytes = [byte[]](@(0x0a, [byte]$url.Length) + [Text.Encoding]::ASCII.GetBytes($url))
+        $file = Join-Path $TestDrive 'url.db'
+        [IO.File]::WriteAllBytes($file, $bytes)
+        Get-ProductDbPath $file | Should -BeNullOrEmpty
     }
     It 'returns nothing when the file is missing' {
         Get-ProductDbPath (Join-Path $TestDrive 'nope.db') | Should -BeNullOrEmpty
@@ -116,6 +125,21 @@ Describe 'Find-WowInstall' {
         $found = @(Find-WowInstall)
         $found.Path | Should -Be @($a, $b)
         $found.Source | Should -Be @('running game', 'common folder')
+    }
+}
+
+Describe 'Find-WowInstall on Windows PowerShell 5.1' {
+    It 'skips a candidate on a missing drive instead of failing (Join-Path throws there)' {
+        $base = New-FakeWow 'after-missing-drive'
+        Mock Get-SavedWowPath { @('E:\Games\World of Warcraft') }
+        Mock Get-WowProcessPath { @() }
+        Mock Get-WowRegistryPath { @("$base/_forever_/") }.GetNewClosure()
+        Mock Get-ProductDbPath { @() }
+        Mock Get-CommonWowPath { @() }
+        Mock Join-Path { throw [Management.Automation.DriveNotFoundException]::new("Cannot find drive. A drive with the name 'E' does not exist.") } -ParameterFilter { $Path -like 'E:*' }
+        $ErrorActionPreference = 'Stop'
+        $found = @(Find-WowInstall)
+        $found.Path | Should -Be @($base)
     }
 }
 

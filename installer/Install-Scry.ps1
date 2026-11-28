@@ -54,19 +54,21 @@ function Write-Warn([string]$Message) { Write-Host "WARNING: $Message" -Foregrou
 
 function ConvertTo-WowBase([string]$Path) {
     # Normalizes a path from any source to the WoW base folder: strips trailing
-    # separators and a trailing flavor folder (_forever_, _retail_, ...). The
+    # separators and a trailing flavor folder (_forever_, _classic_era_, ...). The
     # Blizzard registry value points at the last used flavor, e.g.
     # C:\Program Files (x86)\World of Warcraft\_forever_\
     if ([string]::IsNullOrWhiteSpace($Path)) { return $null }
     $p = $Path.Trim().Trim('"') -replace '[\\/]+$', ''
-    if ($p -match '^(.*)[\\/]_[A-Za-z0-9]+_$') { $p = $Matches[1] }
+    if ($p -match '^(.*)[\\/]_[A-Za-z0-9_]+_$') { $p = $Matches[1] }
     if ($p -eq '') { return $null }
     return $p
 }
 
 function Test-WowBase([string]$Base) {
     if (-not $Base) { return $false }
-    return Test-Path -LiteralPath (Join-Path $Base $script:Flavor) -PathType Container
+    # Windows PowerShell 5.1's Join-Path throws for a drive that does not exist
+    # (an unplugged disk in a remembered path or in product.db).
+    try { return Test-Path -LiteralPath (Join-Path $Base $script:Flavor) -PathType Container } catch { return $false }
 }
 
 function Get-StatePath {
@@ -143,7 +145,7 @@ function Get-ProductDbPath([string]$File) {
     try { $bytes = [IO.File]::ReadAllBytes($File) } catch { return @() }
     $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes)
     $paths = @()
-    foreach ($m in [regex]::Matches($text, '[A-Za-z]:[\\/]')) {
+    foreach ($m in [regex]::Matches($text, '(?<![A-Za-z0-9])[A-Za-z]:[\\/]')) {
         $i = $m.Index
         if ($i -lt 1) { continue }
         $len = [int]$bytes[$i - 1]
