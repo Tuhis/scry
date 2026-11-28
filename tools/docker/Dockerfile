@@ -32,6 +32,44 @@ RUN set -eu; \
     curl -fsSL -o /tmp/stylua.zip "https://github.com/JohnnyMorganz/StyLua/releases/download/v${STYLUA_VERSION}/stylua-linux-${sl_arch}.zip"; \
     unzip -q /tmp/stylua.zip -d /usr/local/bin; chmod +x /usr/local/bin/stylua; rm /tmp/stylua.zip
 
+# --- PowerShell, for the player installer (installer/Install-Scry.ps1) -------
+# Pester runs its tests and PSScriptAnalyzer checks that it stays compatible
+# with Windows PowerShell 5.1, which is what players have. Modules come from the
+# gallery's CDN host (www.powershellgallery.com resets connections from some
+# Docker networks); every download is pinned by SHA-256. The PowerShell hashes
+# are the ones in its GitHub release notes.
+ARG PWSH_VERSION=7.4.6
+ARG PWSH_SHA256_X64=6f6015203c47806c5cc444c19d8ed019695e610fbd948154264bf9ca8e157561
+ARG PWSH_SHA256_ARM64=c0159b03e85f44ae1e7697818a011558da6c813d0aae848bf5ac13bf435d8624
+ARG PESTER_VERSION=5.6.1
+ARG PESTER_SHA256=37b3749f69accead67c366d81508977f62afc7cbb9c4db88c3a255a1f0b20da5
+ARG PSSA_VERSION=1.23.0
+ARG PSSA_SHA256=b9969345f78251112fb75bdddc789be8689a343472a2e09762303aa03287afab
+RUN set -eu; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libicu72 libssl3 zip; \
+    rm -rf /var/lib/apt/lists/*; \
+    fetch() { curl -fsSL --retry 5 --retry-all-errors -o "$1" "$2"; echo "$3  $1" | sha256sum -c -; }; \
+    case "${TARGETARCH:-amd64}" in \
+      arm64) ps_arch=arm64; ps_sha="${PWSH_SHA256_ARM64}" ;; \
+      *)     ps_arch=x64;   ps_sha="${PWSH_SHA256_X64}" ;; \
+    esac; \
+    fetch /tmp/pwsh.tar.gz "https://github.com/PowerShell/PowerShell/releases/download/v${PWSH_VERSION}/powershell-${PWSH_VERSION}-linux-${ps_arch}.tar.gz" "$ps_sha"; \
+    mkdir -p /opt/microsoft/powershell/7; \
+    tar -xzf /tmp/pwsh.tar.gz -C /opt/microsoft/powershell/7; rm /tmp/pwsh.tar.gz; \
+    chmod +x /opt/microsoft/powershell/7/pwsh; \
+    ln -s /opt/microsoft/powershell/7/pwsh /usr/local/bin/pwsh; \
+    module() { \
+      d="/usr/local/share/powershell/Modules/$1/$2"; mkdir -p "$d"; \
+      fetch /tmp/m.nupkg "https://cdn.powershellgallery.com/packages/$(echo "$1" | tr 'A-Z' 'a-z').$2.nupkg" "$3"; \
+      unzip -q /tmp/m.nupkg -d "$d"; rm -rf /tmp/m.nupkg "$d/_rels" "$d/package" "$d/[Content_Types].xml"; \
+    }; \
+    module Pester "${PESTER_VERSION}" "${PESTER_SHA256}"; \
+    module PSScriptAnalyzer "${PSSA_VERSION}" "${PSSA_SHA256}"; \
+    chmod -R a+rX /usr/local/share/powershell; \
+    pwsh -NoLogo -NoProfile -NonInteractive -Command \
+      "Import-Module Pester -RequiredVersion ${PESTER_VERSION}; Import-Module PSScriptAnalyzer -RequiredVersion ${PSSA_VERSION}"
+
 # --- WoW API reference data (pinned; bump with `./dev api-update`) ----------
 # WOW_UI_BRANCH selects the game flavor: forever = WoW: Forever, live = Retail, classic, ...
 ARG WOW_UI_BRANCH=forever

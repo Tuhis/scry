@@ -6,7 +6,8 @@
 # Conventional Commit titles merged since the last release: `fix:` -> patch,
 # `feat:` -> minor, `!` -> major. Merging that PR tags vX.Y.Z, creates the GitHub
 # Release, and the `package` job attaches Scry-X.Y.Z.zip: the Scry/ folder as
-# it ships, ready to unzip into Interface/AddOns, and puts the install
+# it ships, ready to unzip into Interface/AddOns, plus the player installer
+# (installer/) and SHA256SUMS, and puts the install
 # instructions from .github/release-install.md above the changelog in the
 # release notes.
 #
@@ -84,12 +85,23 @@ jobs:
           zip -r -X "Scry-$VERSION.zip" Scry
           unzip -l "Scry-$VERSION.zip"
 
+      # The player installer ships with every release under a fixed name, so
+      # releases/latest/download/Install-Scry.ps1 always serves the newest one.
+      # It refuses a zip that does not match SHA256SUMS.
+      - name: Add the installer and SHA256SUMS
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          cp installer/Install-Scry.ps1 installer/Install-Scry.cmd .
+          sha256sum "Scry-$VERSION.zip" Install-Scry.ps1 Install-Scry.cmd > SHA256SUMS
+          cat SHA256SUMS
+
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
           VERSION: ${{ needs.release-please.outputs.version }}
-        run: gh release upload "$TAG" "Scry-$VERSION.zip" --clobber
+        run: gh release upload "$TAG" "Scry-$VERSION.zip" Install-Scry.ps1 Install-Scry.cmd SHA256SUMS --clobber
 
       # Install instructions first, then release-please's changelog. Rerunning
       # the job does not duplicate them: it skips notes that already have them.

@@ -25,7 +25,7 @@ STATE_DIR = os.path.join(ROOT, ".scry")
 DEPLOY_MARKER = ".scry-deploy.json"
 IN_CONTAINER = bool(os.environ.get("SCRY_IN_CONTAINER"))
 # Inputs of `check`: if none of these changed since the last green run, the Stop hook skips.
-CHECKED_PATHS = [ADDON, "tests", "tools", "schema", ".luacheckrc", ".luarc.json", "stylua.toml"]
+CHECKED_PATHS = [ADDON, "installer", "tests", "tools", "schema", ".luacheckrc", ".luarc.json", "stylua.toml"]
 
 
 def die(message, code=1):
@@ -218,7 +218,7 @@ def deploy_once(flavor_dir, force):
     if os.path.islink(target):
         die(f"{target} is a symlink. Remove it; ./dev deploy copies files.")
     if os.path.isdir(target) and previous is None and not force:
-        die(f"{target} exists but was not created by ./dev deploy (a release install?). Use --force to replace it.")
+        die(f"{target} exists but was not created by ./dev deploy (a release install, e.g. by Install-Scry.ps1?). Use --force to replace it.")
 
     build = time.strftime("%Y%m%d-%H%M%S") + "-" + git_rev()
     files = source_files()

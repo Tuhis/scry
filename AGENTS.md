@@ -68,6 +68,12 @@ whenever a real game session teaches you something; cite the evidence.
   `LoggingCombat(true)` at login, `C_ChatInfo.IsLoggingCombat()` was still
   true at `PLAYER_LOGIN` after a `/reload` (Scry logged "combat log already
   on"). A full client restart starts with it off.
+- **Install location in the registry** (seen on a player's machine,
+  2026-11-28). `HKLM\SOFTWARE\WOW6432Node\Blizzard Entertainment\World of
+  Warcraft` `InstallPath` was `C:\Program Files (x86)\World of Warcraft\_forever_\`:
+  a flavor folder, not the WoW base. There was no other WoW value under
+  `Blizzard Entertainment`. The player installer relies on this (see
+  `docs/INSTALLER.md`).
 
 ## Working with the human
 
@@ -86,7 +92,7 @@ needs Python 3 and Docker; tools run in a pinned container.
 
 | Command | What it does | Time |
 |---|---|---|
-| `./dev check` | Auto-format, lint incl. "does this WoW API exist", event names, tests, data contract, typecheck | ~6s |
+| `./dev check` | Auto-format, lint incl. "does this WoW API exist", event names, tests, data contract, typecheck, installer lint + tests | ~15s |
 | `./dev test [busted args]` | Tests only, e.g. `./dev test tests/spec/core_spec.lua`, `./dev test --filter=level` | ~1s |
 | `./dev api <regex>` | Search the WoW API reference: `fn`, `event`, `enum`, `struct`, `method`, `alias` lines with signatures | ~1s |
 | `./dev api --source <regex>` | Search Blizzard's own UI source for usage examples | ~1s |
@@ -165,13 +171,16 @@ Scry/                     the addon; exactly what ships and what gets deployed
   Modules/Character.lua   reference data module: copy its structure
   Modules/*.lua           one module per ScryDB section (money, bags, bank, skills, professions,
                           spells, legacy, equipment, talents, reputations, currencies, quests, pvp, played)
+installer/Install-Scry.ps1 player installer/updater (Windows PowerShell 5.1), shipped in every release
 schema/ScryDB.schema.json the contract, machine readable
 docs/DATA_CONTRACT.md     the contract, for humans and external app authors
 docs/PROFILE_DESIGN.md    profile sections not built yet / not yet confirmed in game
+docs/INSTALLER.md         how the installer finds the game and swaps the addon; what is verified
 docs/DEV_ENVIRONMENT.md   machine setup
 tests/wow/                simulated client: init.lua (engine), api.lua (API stubs), serialize.lua
 tests/spec/*_spec.lua     busted specs; contract_spec.lua produces the golden file
 tests/golden/Scry.lua     exact SavedVariables output of the canonical scenario
+tests/installer/          Pester tests for the installer (mocked registry, processes, GitHub)
 tools/dev.py             host CLI      tools/tasks.py  in-container tasks
 tools/docker/             pinned toolchain + API reference (Dockerfile, gen_api.lua), simulator (sim.Dockerfile)
 ```
@@ -219,6 +228,15 @@ tools/docker/             pinned toolchain + API reference (Dockerfile, gen_api.
    out in your summary - external apps must be updated.
 5. Shape rules that keep the Lua-to-JSON mapping unambiguous are in
    `docs/DATA_CONTRACT.md` ("Shape rules").
+
+## The player installer
+
+`installer/Install-Scry.ps1` must keep running on **Windows PowerShell 5.1**
+and through `irm | iex`; `docs/INSTALLER.md` ("Constraints") has the rules and
+`./dev check` enforces them (PSScriptAnalyzer with a 5.1 profile, Pester).
+Keep anything Windows- or network-specific behind a small function the tests
+can mock. The release asset names (`Scry-X.Y.Z.zip`, `SHA256SUMS`,
+`Install-Scry.ps1`) are part of its contract with `release.yml`.
 
 ## Commits and pull requests
 
