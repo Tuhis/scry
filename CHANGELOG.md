@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Tuhis/scry/compare/v0.3.1...v0.4.0) (2026-12-01)
+
+
+### Features
+
+* record what merchants sell (merchants section) ([#19](https://github.com/Tuhis/scry/issues/19)) ([9170030](https://github.com/Tuhis/scry/commit/91700305b9b18e55f04830dce2d1719d61d6544e))
+
 ## [0.3.1](https://github.com/Tuhis/scry/compare/v0.3.0...v0.3.1) (2026-11-28)
 
 
