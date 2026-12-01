@@ -208,16 +208,19 @@ return function(wow, env)
 		return state.realm.normalized
 	end
 
-	-- Units (only "player" is modelled so far) -----------------------------------
+	-- Units ("player", and "npc" while the merchant window is open) ---------------
 	local function player(unit)
 		return unit == "player" and state.player or nil
 	end
+	local function npc(unit)
+		return unit == "npc" and state.merchant.open and state.merchant.npc or nil
+	end
 	env.UnitName = function(unit)
-		local p = player(unit)
+		local p = player(unit) or npc(unit)
 		return p and p.name, nil
 	end
 	env.UnitGUID = function(unit)
-		local p = player(unit)
+		local p = player(unit) or npc(unit)
 		return p and p.guid
 	end
 	env.UnitClass = function(unit)
@@ -232,9 +235,11 @@ return function(wow, env)
 			return p.race.name, p.race.token, p.race.id
 		end
 	end
+	-- UNCERTAIN: what the client returns for a neutral NPC (nothing or "Neutral");
+	-- the stub returns nothing when npc.faction is nil.
 	env.UnitFactionGroup = function(unit)
-		local p = player(unit)
-		if p then
+		local p = player(unit) or npc(unit)
+		if p and p.faction then
 			return p.faction, p.faction
 		end
 	end
@@ -381,6 +386,52 @@ return function(wow, env)
 		end,
 		RequestLoadItemDataByID = function(itemID)
 			wow.itemRequests[#wow.itemRequests + 1] = itemID
+		end,
+	})
+	-- Merchant window: state.merchant (see default_state). The list reads as empty
+	-- while no merchant is open.
+	local function merchantItem(index)
+		local m = state.merchant
+		return m.open and m.items[index] or nil
+	end
+	env.GetMerchantNumItems = function()
+		return state.merchant.open and #state.merchant.items or 0
+	end
+	env.GetMerchantItemID = function(index)
+		local item = merchantItem(index)
+		return item and item.id
+	end
+	env.GetMerchantItemLink = function(index)
+		local item = merchantItem(index)
+		if item then
+			local data = state.items[item.id]
+			local name = data and data.name or ("Item " .. item.id)
+			return "|cffffffff|Hitem:" .. item.id .. "::::::::80:::::|h[" .. name .. "]|h|r"
+		end
+	end
+	env.GetMerchantItemCostInfo = function(index) -- number of item/currency costs
+		local item = merchantItem(index)
+		return item and item.costItems or 0
+	end
+	env.C_MerchantFrame = wow:namespace("C_MerchantFrame", {
+		GetItemInfo = function(index) -- MerchantItemInfo; nothing past the list
+			local item = merchantItem(index)
+			if item then
+				local data = state.items[item.id]
+				return {
+					name = data and data.cached ~= false and data.name or nil,
+					texture = 134400,
+					price = item.price,
+					stackCount = item.stack,
+					numAvailable = item.numAvailable,
+					isPurchasable = true,
+					isUsable = true,
+					hasExtendedCost = item.extendedCost or false,
+					currencyID = item.currencyID,
+					spellID = nil,
+					isQuestStartItem = false,
+				}
+			end
 		end,
 	})
 	env.C_Bank = wow:namespace("C_Bank", {

@@ -22,6 +22,7 @@ Modules/Bags.lua
 Modules/Bank.lua
 Modules/Skills.lua
 Modules/Professions.lua
+Modules/Merchants.lua
 Modules/Spells.lua
 Modules/Legacy.lua
 Modules/Equipment.lua

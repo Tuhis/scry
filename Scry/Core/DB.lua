@@ -29,8 +29,19 @@ migrations[1] = function(db)
 end
 
 -- ScryDB.names: ID -> display name, per kind of ID, for every ID the addon exports.
-local NAME_KINDS =
-	{ "items", "spells", "skills", "factions", "currencies", "achievements", "traitNodes", "maps", "specs", "quests" }
+local NAME_KINDS = {
+	"items",
+	"spells",
+	"skills",
+	"factions",
+	"currencies",
+	"achievements",
+	"traitNodes",
+	"maps",
+	"specs",
+	"quests",
+	"npcs",
+}
 
 local function newDB()
 	return { schemaVersion = SCHEMA_VERSION, meta = {}, characters = {} }
