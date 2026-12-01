@@ -27,6 +27,23 @@ local function scenario()
 	wow.state.tradeskill.ready = true
 	wow:fire("TRADE_SKILL_LIST_UPDATE")
 	wow:fire("TIME_PLAYED_MSG", 360000, 1200)
+	-- Two merchants: an Alliance one, then a neutral one elsewhere that shows a
+	-- discounted price (the higher one is kept) and sells a stack.
+	wow.state.merchant.open = true
+	wow:fire("MERCHANT_SHOW")
+	wow:fire("MERCHANT_CLOSED")
+	wow:advance(5)
+	wow.state.player.zone = 1429
+	wow.state.mapNames[1429] = "Elwynn Forest"
+	wow.state.merchant.npc = { guid = "Creature-0-1234-0-1-3002-00004D5E6F", name = "Kiknikle" }
+	wow.state.merchant.items = {
+		{ id = 2320, price = 9, stack = 1, numAvailable = -1 },
+		{ id = 2678, price = 50, stack = 5, numAvailable = -1 },
+	}
+	wow:fire("MERCHANT_SHOW")
+	wow:fire("MERCHANT_CLOSED")
+	wow.state.merchant.open = false
+	wow.state.player.zone = 1453
 	wow:advance(10)
 	local saved = wow:logout()
 

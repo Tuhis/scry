@@ -76,6 +76,9 @@ local function default_state()
 			[2318] = { name = "Light Leather", sellPrice = 15 },
 			[10504] = { name = "Green Lens", sellPrice = 6000 },
 			[2092] = { name = "Worn Dagger", sellPrice = 7 },
+			[2320] = { name = "Coarse Thread", sellPrice = 2 },
+			[2678] = { name = "Mild Spices", sellPrice = 2 },
+			[4470] = { name = "Simple Wood", sellPrice = 9 },
 		},
 		bags = { -- by Enum.BagIndex: size, slots[slot] = { id, count }
 			[0] = {
@@ -173,6 +176,22 @@ local function default_state()
 			{ currencyID = 3485, name = "Renown", quantity = 12 },
 		},
 		quests = { 783, 7, 54 }, -- completed quest IDs
+		-- The merchant window. open = MERCHANT_SHOW was fired by the test; npc is the
+		-- "npc" unit while it is open (faction nil: UnitFactionGroup returns nothing).
+		-- items, in list order: id, price (copper for `stack` units), stack,
+		-- numAvailable (-1 = unlimited), extendedCost (bool), costItems (number of
+		-- item/currency costs), currencyID (the entry is a currency).
+		merchant = {
+			open = false,
+			npc = { guid = "Creature-0-1234-0-1-1250-00001A2B3C", name = "Tharynn Bouden", faction = "Alliance" },
+			items = {
+				{ id = 2320, price = 10, stack = 1, numAvailable = -1 },
+				{ id = 2678, price = 10, stack = 1, numAvailable = -1 },
+				{ id = 4470, price = 38, stack = 1, numAvailable = 5 },
+				{ id = 18839, price = 0, stack = 1, numAvailable = -1, extendedCost = true, costItems = 1 },
+				{ id = 6948, price = 0, stack = 1, numAvailable = -1 },
+			},
+		},
 	}
 end
 

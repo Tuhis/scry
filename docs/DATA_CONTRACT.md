@@ -63,6 +63,7 @@ Schema describes that JSON form.
     "maps": { "1453": "Stormwind City" },
     "specs": { "63": "Fire" },
     "quests": { "7": "Kobold Camp Cleanup" },
+    "npcs": { "1250": "Tharynn Bouden" },
     "skillLineAbilities": { "2330": 15201 }   // recipe spell ID -> Battle.net recipe ID, see "Recipe IDs"
   },
   "characters": {
@@ -102,6 +103,15 @@ Schema describes that JSON form.
             "difficulty": { "2329": "trivial", "2330": "easy" },  // optimal | medium | easy | trivial
             "scannedAt": 1700003600    // when this profession's window was read
           }
+        },
+        "updatedAt": 1700003600
+      },
+      "merchants": {           // what merchants sell for copper, see "Merchants" below
+        "npcs": {              // merchant NPC ID
+          "1250": { "faction": "Alliance", "map": 1429, "seenAt": 1700003600 }  // Alliance | Horde | Neutral
+        },
+        "items": {             // item ID: one entry however many merchants sell it
+          "2320": { "price": 10, "stack": 1, "npcs": [1250, 3002], "limited": true }  // price: copper for `stack` units
         },
         "updatedAt": 1700003600
       },
@@ -148,6 +158,7 @@ Schema describes that JSON form.
 | `bank` | **only while the bank window is open** | Character bank tabs. Absent until the first bank visit with the addon. |
 | `skills` | login, skill change | Skill levels of professions are here; skill lines under a collapsed header in the game's skill window may be missing. |
 | `professions` | **only when that profession's window is opened**, plus each newly learned recipe | A profession is absent until its window was opened once. Check `scannedAt`. `difficulty` is each recipe's colour for the character's skill at `scannedAt` (optimal = orange, medium = yellow, easy = green, trivial = grey); it goes stale as the skill rises until the window is opened again, and is absent for professions last read by an addon version without it. |
+| `merchants` | **only while a merchant window is open** | Absent until the first merchant visit with the addon. Entries are added and updated, never removed. See "Merchants" below. |
 | `spells` | login, spellbook change | Known spells only. `rank` is absent for spells without ranks. `pet` keeps the last seen pet's spells. |
 | `legacy` | login, tree or point change; `challenges` a few seconds after login and on completion | `points.unspent`/`spent` are absent if the client did not report the point currency. Only nodes with a rank and completed challenges are listed. |
 | `equipment` | login, equipment change | Slot IDs: 1 head, 2 neck, 3 shoulder, 4 shirt, 5 chest, 6 waist, 7 legs, 8 feet, 9 wrist, 10 hands, 11-12 rings, 13-14 trinkets, 15 back, 16 main hand, 17 off hand, 18 ranged, 19 tabard. |
@@ -168,16 +179,17 @@ into text, one map per kind of ID:
 
 | Map | Names the IDs in |
 |---|---|
-| `items` | `bags.items`, `bank.items`, `equipment.slots[].itemID` |
+| `items` | `bags.items`, `bank.items`, `equipment.slots[].itemID`, `merchants.items` |
 | `spells` | `spells.player`, `spells.pet`, `professions.known[].recipes` (recipes are spells) |
 | `skills` | `skills.lines`, `professions.known` |
 | `factions` | `reputations.factions` |
 | `currencies` | `currencies.amounts` |
 | `achievements` | `legacy.challenges` |
 | `traitNodes` | `talents.nodes`, `legacy.trees[]` |
-| `maps` | `character.zone` |
+| `maps` | `character.zone`, `merchants.npcs[].map` |
 | `specs` | `talents.specID` |
 | `quests` | `quests.completed` |
+| `npcs` | `merchants.npcs`, `merchants.items[].npcs` (NPC IDs) |
 
 - Names are in the game client's language, given by `names.locale`. When the
   player switches language the whole table is dropped and collected again.
@@ -188,6 +200,29 @@ into text, one map per kind of ID:
 - All ranks of a spell share one name; the rank is in `spells`.
 - Equipment names are the base item's name; the full name with a random suffix
   ("... of the Hierophant") is inside `equipment.slots[].link`.
+
+### Merchants
+
+`merchants` collects what the merchants this character has talked to sell for
+copper. It is game data rather than character state, but it is kept per
+character because what a character can reach (faction, reputation) differs.
+
+- `items` has one entry per item ID. `price` is copper for `stack` units,
+  exactly as the merchant window shows it: divide by `stack` for a unit price.
+  When merchants or visits show different prices, the highest unit price is
+  kept, since a reputation discount lowers what one character sees.
+- Only items bought with copper alone are recorded: anything with an extended
+  cost (honor, tokens, items, currencies) and anything priced 0 is left out.
+  Buyback is not read.
+- `limited` is `true` when a merchant had the item in limited supply on any
+  visit (the game restocks such items over time); absent otherwise.
+- `npcs` lists the IDs of the merchants seen selling the item, ascending; each
+  is a key of `merchants.npcs`. `npcs[].faction` is the merchant's faction,
+  `Neutral` when the game reports none. `npcs[].map` is the zone the character
+  was in, absent where the client has no map. `seenAt` is the last visit.
+- Nothing is ever removed: an item a merchant stopped selling keeps its entry.
+  The merchant window may filter its list (by class, for gear); items hidden
+  by the filter are not seen.
 
 ### Recipe IDs
 

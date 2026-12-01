@@ -23,6 +23,7 @@ describe("names", function()
 			"maps",
 			"specs",
 			"quests",
+			"npcs",
 		}) do
 			assert.is_table(names[kind], kind)
 		end

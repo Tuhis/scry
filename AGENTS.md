@@ -169,7 +169,7 @@ Scry/                     the addon; exactly what ships and what gets deployed
   Core/Items.lua          ns.Items: container scan -> itemID counts + vendor value (bags, bank)
   Core/Traits.lua         ns.TraitNodes: trait tree reader (talents, Legacy trees)
   Modules/Character.lua   reference data module: copy its structure
-  Modules/*.lua           one module per ScryDB section (money, bags, bank, skills, professions,
+  Modules/*.lua           one module per ScryDB section (money, bags, bank, skills, professions, merchants,
                           spells, legacy, equipment, talents, reputations, currencies, quests, pvp, played)
 installer/Install-Scry.ps1 player installer/updater (Windows PowerShell 5.1), shipped in every release
 schema/ScryDB.schema.json the contract, machine readable

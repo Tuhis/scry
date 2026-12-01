@@ -43,7 +43,7 @@ ScryDB = {
 				["race"] = "Human",
 				["restedXp"] = 300,
 				["sex"] = "female",
-				["updatedAt"] = 1700000130,
+				["updatedAt"] = 1700000135,
 				["xp"] = 1500,
 				["xpMax"] = 20000,
 				["zone"] = 1453,
@@ -97,6 +97,47 @@ ScryDB = {
 					},
 				},
 				["updatedAt"] = 1700000005,
+			},
+			["merchants"] = {
+				["items"] = {
+					[2320] = {
+						["npcs"] = {
+							1250, -- [1]
+							3002, -- [2]
+						},
+						["price"] = 10,
+						["stack"] = 1,
+					},
+					[2678] = {
+						["npcs"] = {
+							1250, -- [1]
+							3002, -- [2]
+						},
+						["price"] = 10,
+						["stack"] = 1,
+					},
+					[4470] = {
+						["limited"] = true,
+						["npcs"] = {
+							1250, -- [1]
+						},
+						["price"] = 38,
+						["stack"] = 1,
+					},
+				},
+				["npcs"] = {
+					[1250] = {
+						["faction"] = "Alliance",
+						["map"] = 1453,
+						["seenAt"] = 1700000120,
+					},
+					[3002] = {
+						["faction"] = "Neutral",
+						["map"] = 1429,
+						["seenAt"] = 1700000125,
+					},
+				},
+				["updatedAt"] = 1700000125,
 			},
 			["money"] = {
 				["copper"] = 1234567,
@@ -344,13 +385,21 @@ ScryDB = {
 		["items"] = {
 			[2092] = "Worn Dagger",
 			[2318] = "Light Leather",
+			[2320] = "Coarse Thread",
 			[2589] = "Linen Cloth",
+			[2678] = "Mild Spices",
+			[4470] = "Simple Wood",
 			[6948] = "Hearthstone",
 			[10504] = "Green Lens",
 		},
 		["locale"] = "enUS",
 		["maps"] = {
+			[1429] = "Elwynn Forest",
 			[1453] = "Stormwind City",
+		},
+		["npcs"] = {
+			[1250] = "Tharynn Bouden",
+			[3002] = "Kiknikle",
 		},
 		["quests"] = {
 			[7] = "Kobold Camp Cleanup",
