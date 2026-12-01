@@ -211,9 +211,13 @@ character because what a character can reach (faction, reputation) differs.
   exactly as the merchant window shows it: divide by `stack` for a unit price.
   When merchants or visits show different prices, the highest unit price is
   kept, since a reputation discount lowers what one character sees.
+  WoW: Forever does discount (10% seen in game), so a price recorded only by
+  characters with a discount is up to 10% below the merchant's base price.
 - Only items bought with copper alone are recorded: anything with an extended
   cost (honor, tokens, items, currencies) and anything priced 0 is left out.
-  Buyback is not read.
+  Buyback is not read. Every item class is recorded, not only crafting
+  materials: filter on your side. Size measured in game: about 72 bytes per
+  item in the file (one merchant with 37 items took 2.7 KB, names excluded).
 - `limited` is `true` when a merchant had the item in limited supply on any
   visit (the game restocks such items over time); absent otherwise.
 - `npcs` lists the IDs of the merchants seen selling the item, ascending; each

@@ -74,6 +74,21 @@ whenever a real game session teaches you something; cite the evidence.
   a flavor folder, not the WoW base. There was no other WoW value under
   `Blizzard Entertainment`. The player installer relies on this (see
   `docs/INSTALLER.md`).
+- **Merchant window** (seen in game, 2026-12-01, Edna Mullby, NPC 1286,
+  Stormwind trade goods, level 36 human mage). `UnitGUID("npc")` is a
+  `Creature-...-1286-...` GUID while the window is open and
+  `UnitFactionGroup("npc")` returned `"Alliance", "Alliance"`. What a neutral
+  merchant returns is still unverified. `C_MerchantFrame.GetItemInfo` gave
+  `numAvailable = -1` for unlimited items, `hasExtendedCost = false`,
+  `currencyID = nil` and `stackCount = 5` for 5-packs (Empty Vial: 18c for 5),
+  for all 37 rows. The list includes Forever-only items (Apprentice's Herb
+  Pouch 277113, ...).
+- **Merchants give reputation discounts** (same visit). Coarse Thread showed
+  9c against its 10c base price (the human checked it), and the other rows are
+  10% below their Classic base prices too (Fine Thread 90c, Black Dye 900c,
+  Strong Flux 1800c; those base prices are from memory). The character's
+  standing with Stormwind was not recorded. A character at that standing never
+  sees the base price.
 
 ## Working with the human
 

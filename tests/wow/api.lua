@@ -235,6 +235,7 @@ return function(wow, env)
 			return p.race.name, p.race.token, p.race.id
 		end
 	end
+	-- An Alliance merchant returned "Alliance", "Alliance" in game (2026-12-01).
 	-- UNCERTAIN: what the client returns for a neutral NPC (nothing or "Neutral");
 	-- the stub returns nothing when npc.faction is nil.
 	env.UnitFactionGroup = function(unit)
