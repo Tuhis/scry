@@ -125,7 +125,7 @@ Schema describes that JSON form.
             "quality": 3,      // Enum.ItemQuality; absent when the client reported none
             "itemLevel": 44,
             "requiredLevel": 39,               // absent when none
-            "classID": 4, "subclassID": 3,     // Enum.ItemClass, subclass (armor: 3 = mail)
+            "classID": 4, "subclassID": 3,     // Enum.ItemClass, subclass (armor: 3 = mail); -1 for none (WoW Token)
             "equipLoc": "INVTYPE_SHOULDER",    // absent for items that are not worn
             "bindType": 1,     // Enum.ItemBind: 0 none, 1 on pickup, 2 on equip, 3 on use, 4 quest
             "sellPrice": 1532, // copper; absent when it cannot be sold

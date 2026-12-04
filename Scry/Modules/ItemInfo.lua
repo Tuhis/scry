@@ -224,7 +224,8 @@ local function read(itemID)
 		requiredLevel = (type(minLevel) == "number" and minLevel > 0) and minLevel or nil,
 		classID = classID,
 		subclassID = subclassID,
-		equipLoc = text(equipLoc),
+		-- Forever reports INVTYPE_NON_EQUIP_IGNORE for every item that is not worn.
+		equipLoc = equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" and text(equipLoc) or nil,
 		bindType = type(bindType) == "number" and bindType or 0,
 		sellPrice = (type(sellPrice) == "number" and sellPrice > 0) and sellPrice or nil,
 		stats = readStats(link),

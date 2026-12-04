@@ -73,6 +73,22 @@ ScryDB = {
 			},
 			["itemInfo"] = {
 				["items"] = {
+					[122284] = {
+						["bindType"] = 1,
+						["classID"] = -1,
+						["itemLevel"] = 1,
+						["lines"] = {
+							{
+								["left"] = "WoW Token",
+							}, -- [1]
+						},
+						["name"] = "WoW Token",
+						["quality"] = 8,
+						["seenAt"] = 1700000019,
+						["stats"] = {
+						},
+						["subclassID"] = -1,
+					},
 					[273883] = {
 						["bindType"] = 1,
 						["classID"] = 12,
@@ -464,6 +480,7 @@ ScryDB = {
 			[4470] = "Simple Wood",
 			[6948] = "Hearthstone",
 			[10504] = "Green Lens",
+			[122284] = "WoW Token",
 			[273883] = "Ca'zass's Head",
 			[274638] = "Sandfury Pauldrons",
 		},

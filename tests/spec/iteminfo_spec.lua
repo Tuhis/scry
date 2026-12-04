@@ -135,6 +135,18 @@ describe("module: itemInfo", function()
 		}, entry(wow, 263992))
 	end)
 
+	it("records the WoW Token, which has no item class (-1)", function()
+		local wow = Wow.new({
+			items = { [122284] = { name = "WoW Token", quality = 8, classID = -1, subclassID = -1, bindType = 1 } },
+		}):login()
+		wow:hoverItem(122284)
+		wow:advance(1)
+		wow:assertNoErrors()
+		assert.equals(-1, entry(wow, 122284).classID)
+		assert.equals(-1, entry(wow, 122284).subclassID)
+		assert.is_nil(entry(wow, 122284).equipLoc)
+	end)
+
 	it("records items seen in tooltips, chat links, loot windows and loot rolls", function()
 		local wow = Wow.new({
 			items = {

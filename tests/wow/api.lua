@@ -370,7 +370,8 @@ return function(wow, env)
 	})
 	-- state.items[itemID] also drives the item info APIs; every field is optional:
 	--   quality (nil: GetItemInfo returns 1, GetItemQualityByID nil), itemLevel, minLevel,
-	--   equipLoc, classID, subclassID, bindType, stats (GetItemStats table),
+	--   equipLoc (nil: "INVTYPE_NON_EQUIP_IGNORE", what Forever returned for every item
+	--   not worn, seen in game 2026-12-05), classID, subclassID, bindType, stats (GetItemStats table),
 	--   lines (C_TooltipInfo lines: { leftText, leftColor = {r,g,b}, rightText, rightColor, type }),
 	--   cached = false (data not loaded yet), hidden = true (the client knows the ID,
 	--   the server never gives it data: encrypted until revealed).
@@ -394,7 +395,7 @@ return function(wow, env)
 					"Misc",
 					"Junk",
 					20,
-					item.equipLoc or "",
+					item.equipLoc or "INVTYPE_NON_EQUIP_IGNORE",
 					134400,
 					item.sellPrice,
 					item.classID or 15,
@@ -410,7 +411,13 @@ return function(wow, env)
 		GetItemInfoInstant = function(itemID)
 			local item = state.items[itemID]
 			if item then
-				return itemID, "Misc", "Junk", item.equipLoc or "", 134400, item.classID or 15, item.subclassID or 0
+				return itemID,
+					"Misc",
+					"Junk",
+					item.equipLoc or "INVTYPE_NON_EQUIP_IGNORE",
+					134400,
+					item.classID or 15,
+					item.subclassID or 0
 			end
 		end,
 		IsItemDataCachedByID = function(itemID)

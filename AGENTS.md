@@ -98,6 +98,14 @@ whenever a real game session teaches you something; cite the evidence.
   the settings list pools button frames across pages, and the Discord
   button calls the restricted `C_Discord.IsUserOAuthed()` from a frame
   Scry's button tainted. Keep addon settings pages free of button controls.
+- **Items the client knows** (seen in game, 2026-12-05, Scry's item walk with
+  `C_Item.GetItemInfoInstant` over IDs 25000-400000): 13269 items, lowest
+  33154, highest 291874. Almost all are 190000-289999 (Forever's own); a few
+  dozen are scattered from 30000 to 189999. `C_Item.GetItemInfo` returned
+  equipLoc `INVTYPE_NON_EQUIP_IGNORE` (never `""`) for every item that is not
+  worn, and classID/subclassID `-1` with quality 8 for the WoW Token
+  (122270, 122284). 5 of the first requested items got no data from the server
+  (34109, 47196, 202254, 204804, 204807).
 
 ## Working with the human
 
