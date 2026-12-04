@@ -60,7 +60,9 @@ describe("settings page", function()
 		for _, e in ipairs(category.elements) do
 			kinds[#kinds + 1] = e.kind
 		end
-		assert.same({ "header", "checkbox", "header", "button" }, kinds)
+		-- No buttons: an addon button taints the pooled button frames that Blizzard's
+		-- Discord button reuses (see Config.lua).
+		assert.same({ "header", "checkbox" }, kinds)
 		local setting = combatLogSetting(wow)
 		assert.equals(setting, category.elements[2].data.setting)
 		assert.is_true(setting.defaultValue)
@@ -88,12 +90,6 @@ describe("settings page", function()
 		wow:assertNoErrors()
 		assert.is_true(wow.state.combatLog.enabled)
 		assert.is_true(wow.env.ScrySettings.combatLogAtLogin)
-	end)
-
-	it("its button reloads the UI", function()
-		local wow = Wow.new():login()
-		scryCategory(wow).elements[4].data.buttonClick()
-		assert.is_true(wow.reloadRequested)
 	end)
 end)
 
