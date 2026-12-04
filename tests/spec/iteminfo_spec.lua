@@ -265,6 +265,56 @@ describe("module: itemInfo", function()
 		wow:assertNoErrors()
 	end)
 
+	it("records an item the walk queued as soon as the character comes across it", function()
+		local items = {}
+		for i = 1, 10 do
+			items[270000 + i] = { name = "Forever Item " .. i, cached = false }
+		end
+		items[270020] = { name = "Tidesong Wand", cached = false }
+		local wow = Wow.new({ items = items }):login()
+		wow:advance(30) -- the walk has queued everything; 4 requests are unanswered
+		assert.is_nil(entry(wow, 270020))
+		-- The lookup is turned off, then the character comes across the last walk item.
+		wow.ns.Config:Set("itemInfoLookup", false)
+		wow.state.items[270020].cached = true
+		wow:hoverItem(270020)
+		wow:advance(2)
+		wow:assertNoErrors()
+		assert.is_table(entry(wow, 270020))
+	end)
+
+	it("drops another language's items at login, even when it writes nothing", function()
+		-- Two characters with English items.
+		local wow = Wow.new({ items = { [270001] = { name = "A" } } }):login()
+		wow:advance(30)
+		local saved = wow:logout()
+		local altGUID = "Player-1234-0ABCDEF1"
+		local alt = Wow.new({ saved = saved, player = { name = "Alt", guid = altGUID } })
+		alt.state.items[270001] = { name = "A" }
+		alt.state.items[270002] = { name = "B" }
+		alt:login()
+		alt:advance(30)
+		assert.is_table(alt.env.ScryDB.characters[altGUID].itemInfo.items[270002])
+		saved = alt:logout()
+		-- The client switches to German; the first character records everything again.
+		wow = Wow.new({ saved = saved, items = { [270001] = { name = "A" }, [270002] = { name = "B" } } })
+		wow.state.locale = "deDE"
+		wow:login()
+		wow:advance(30)
+		saved = wow:logout()
+		-- The alt reads only items the first character already has in German.
+		alt = Wow.new({ saved = saved, player = { name = "Alt", guid = altGUID } })
+		alt.state.locale = "deDE"
+		alt.state.items[270001] = { name = "A" }
+		alt.state.items[270002] = { name = "B" }
+		alt:login()
+		alt:advance(30)
+		alt:assertNoErrors()
+		local mine = alt.env.ScryDB.characters[altGUID].itemInfo
+		assert.equals("deDE", mine.locale)
+		assert.same({}, mine.items)
+	end)
+
 	it("rewrites an entry only when the item changed", function()
 		local wow = Wow.new({ items = { [274638] = pauldrons() } }):login()
 		wow:hoverItem(274638)

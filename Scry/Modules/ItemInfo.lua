@@ -37,7 +37,8 @@ local MAX_IN_FLIGHT = 4 -- server requests awaiting an answer
 local REQUEST_TIMEOUT = 30 -- seconds; an unanswered request counts as failed
 local SETTLE = 1 -- seconds between the item data arriving and reading the tooltip
 
--- Session state (not saved). status[itemID]: "queued", "requested", "done", "failed".
+-- Session state (not saved). status[itemID]: "walk" (queued by the walk), "queued"
+-- (seen by the character), "requested", "done", "failed".
 local status = {}
 local seenQueue, walkQueue = {}, {} -- FIFO lists of item IDs; seen items go first
 local inFlight, inFlightCount = {}, 0 -- itemID -> GetTime() of the request
@@ -70,6 +71,7 @@ local function section()
 		-- Names and lines are in the client's language: start over when it changes.
 		s.locale = locale
 		s.items = {}
+		ns.DB:Touch(s)
 	end
 	return s
 end
@@ -275,7 +277,8 @@ end
 --- Handle one queued item. Returns "read", "requested", "skipped" or "blocked"
 --- (no request budget left: the item stays queued).
 local function process(itemID, canRequest)
-	if status[itemID] ~= "queued" then
+	local st = status[itemID]
+	if st ~= "queued" and st ~= "walk" then
 		return "skipped"
 	end
 	if C_Item.IsItemDataCachedByID(itemID) then
@@ -329,7 +332,7 @@ pump = function()
 end
 
 local function enqueue(queue, itemID)
-	status[itemID] = "queued"
+	status[itemID] = queue == walkQueue and "walk" or "queued"
 	queue[#queue + 1] = itemID
 	ensurePump()
 end
@@ -341,7 +344,8 @@ function ItemInfo:See(itemID)
 		return
 	end
 	local st = status[itemID]
-	if st == nil or st == "failed" then
+	-- An item the walk queued moves ahead; its copy in walkQueue is then skipped.
+	if st == nil or st == "failed" or st == "walk" then
 		enqueue(seenQueue, itemID)
 	end
 end
@@ -460,6 +464,12 @@ local function startWalk()
 end
 
 function ItemInfo:OnLogin()
+	-- A character whose client language changed drops its items now, not at its
+	-- next write: it may never write when other characters already have everything.
+	local saved = ns.DB:Peek("itemInfo")
+	if saved and saved.locale ~= GetLocale() then
+		section()
+	end
 	ns:After(WALK_DELAY, function()
 		if lookupEnabled() then
 			startWalk()
