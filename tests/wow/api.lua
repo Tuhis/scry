@@ -301,6 +301,18 @@ return function(wow, env)
 		SpellBookSpellBank = { Player = 0, Pet = 1 },
 		TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 },
 		SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
+		TooltipDataType = { Item = 0, Spell = 1, Unit = 2 },
+		TooltipDataLineType = {
+			None = 0,
+			Blank = 1,
+			SellPrice = 11,
+			ItemBinding = 20,
+			EquipSlot = 21,
+			ItemName = 22,
+			ItemLevel = 31,
+			UsageRequirement = 43,
+			ItemSpellTriggerOnEquip = 45,
+		},
 	}
 	env.Constants = {
 		LegacyConsts = {
@@ -356,35 +368,128 @@ return function(wow, env)
 			end
 		end,
 	})
+	-- state.items[itemID] also drives the item info APIs; every field is optional:
+	--   quality (nil: GetItemInfo returns 1, GetItemQualityByID nil), itemLevel, minLevel,
+	--   equipLoc, classID, subclassID, bindType, stats (GetItemStats table),
+	--   lines (C_TooltipInfo lines: { leftText, leftColor = {r,g,b}, rightText, rightColor, type }),
+	--   cached = false (data not loaded yet), hidden = true (the client knows the ID,
+	--   the server never gives it data: encrypted until revealed).
+	local function itemOfLink(link)
+		local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+		return id and state.items[id]
+	end
+	local function cached(item)
+		return item and item.cached ~= false and not item.hidden
+	end
 	env.C_Item = wow:namespace("C_Item", {
 		GetItemInfo = function(itemID) -- nothing until the item data is cached
 			local item = state.items[itemID]
-			if item and item.cached ~= false then
+			if cached(item) then
 				local name = item.name or ("Item " .. itemID)
 				return name,
 					"|Hitem:" .. itemID .. "|h[" .. name .. "]|h",
-					1,
-					1,
-					0,
+					item.quality or 1,
+					item.itemLevel or 1,
+					item.minLevel or 0,
 					"Misc",
 					"Junk",
 					20,
-					"",
+					item.equipLoc or "",
 					134400,
 					item.sellPrice,
-					15,
-					0,
-					0,
+					item.classID or 15,
+					item.subclassID or 0,
+					item.bindType or 0,
 					0,
 					nil,
 					false,
 					""
 			end
 		end,
+		-- From client data: answers for every item the client knows, cached or not.
+		GetItemInfoInstant = function(itemID)
+			local item = state.items[itemID]
+			if item then
+				return itemID, "Misc", "Junk", item.equipLoc or "", 134400, item.classID or 15, item.subclassID or 0
+			end
+		end,
+		IsItemDataCachedByID = function(itemID)
+			return cached(state.items[itemID]) and true or false
+		end,
+		GetItemQualityByID = function(itemID)
+			local item = state.items[itemID]
+			return cached(item) and item.quality or nil
+		end,
+		-- UNCERTAIN: whether the client returns nothing or {} for an item without stats.
+		GetItemStats = function(link)
+			local item = itemOfLink(link)
+			if cached(item) and item.stats then
+				local copy = {}
+				for k, v in pairs(item.stats) do
+					copy[k] = v
+				end
+				return copy
+			end
+		end,
 		RequestLoadItemDataByID = function(itemID)
 			wow.itemRequests[#wow.itemRequests + 1] = itemID
 		end,
 	})
+	local function colorOf(c)
+		return c and { r = c[1], g = c[2], b = c[3] } or nil
+	end
+	env.C_TooltipInfo = wow:namespace("C_TooltipInfo", {
+		GetItemByID = function(itemID)
+			local item = state.items[itemID]
+			if not item then
+				return nil
+			end
+			local lines = {}
+			if not cached(item) then
+				lines[1] =
+					{ leftText = "Retrieving item information", leftColor = colorOf({ 1, 0.125, 0.125 }), type = 0 }
+			elseif item.lines then
+				for i, l in ipairs(item.lines) do
+					lines[i] = {
+						leftText = l.leftText,
+						leftColor = colorOf(l.leftColor),
+						rightText = l.rightText,
+						rightColor = colorOf(l.rightColor),
+						type = l.type or 0,
+						price = l.price,
+					}
+				end
+			else
+				lines[1] = { leftText = item.name or ("Item " .. itemID), leftColor = colorOf({ 1, 1, 1 }), type = 22 }
+			end
+			return { type = 0, id = itemID, lines = lines }
+		end,
+	})
+	-- Blizzard Lua (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua). Post-calls
+	-- land in wow.tooltipPostCalls[tooltipType]; wow:hoverItem(itemID) runs them.
+	wow.tooltipPostCalls = {}
+	env.TooltipDataProcessor = {
+		AddTooltipPostCall = function(tooltipType, fn)
+			wow.tooltipPostCalls[tooltipType] = wow.tooltipPostCalls[tooltipType] or {}
+			table.insert(wow.tooltipPostCalls[tooltipType], fn)
+		end,
+	}
+	env.NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 } -- a ColorMixin in game
+	-- Secret values (restricted situations): state.secretValues[value] = true.
+	env.issecretvalue = function(value)
+		return state.secretValues[value] == true
+	end
+	-- Loot window: state.loot = list of item links (false for a coin slot).
+	-- Loot rolls: state.lootRolls[rollID] = item link.
+	env.GetNumLootItems = function()
+		return #state.loot
+	end
+	env.GetLootSlotLink = function(slot)
+		return state.loot[slot] or nil
+	end
+	env.GetLootRollItemLink = function(rollID)
+		return state.lootRolls[rollID]
+	end
 	-- Merchant window: state.merchant (see default_state). The list reads as empty
 	-- while no merchant is open.
 	local function merchantItem(index)

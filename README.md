@@ -45,6 +45,10 @@ its settings page (also under Options > AddOns > Scry):
 
 - **Turn on combat logging at login** (on by default): starts the game's combat
   log, as `/combatlog` does, every time you log in, for log analysis tools.
+- **Look up WoW: Forever's items in the background** (on by default): besides
+  the Forever items you come across, Scry asks the server about the ones you
+  have not seen, a couple per second and never in combat, so apps can show
+  what they are and do.
 
 `/scry help` lists the other commands.
 

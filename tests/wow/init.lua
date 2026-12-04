@@ -68,6 +68,9 @@ local function default_state()
 			experiencePreset = 1, -- Enum.ForeverExperiencePreset
 		},
 		inCombat = false, -- InCombatLockdown
+		secretValues = {}, -- issecretvalue: values that are secret right now
+		loot = {}, -- the open loot window: item links, false for coins
+		lootRolls = {}, -- rollID -> item link
 		combatLog = { enabled = false, advanced = false }, -- LoggingCombat / C_ChatInfo.IsLoggingCombat
 		money = 1234567, -- copper
 		items = { -- item database: sellPrice in copper; cached = false until requested
@@ -397,6 +400,12 @@ function Wow:fire(event, ...)
 	end
 end
 
+-- The game's clocks have millisecond resolution; rounding keeps many fractional
+-- timer steps (0.1 s) from drifting below a whole second.
+local function ms(t)
+	return math.floor(t * 1000 + 0.5) / 1000
+end
+
 --- Advance the clock by `seconds`, running due C_Timer callbacks in order.
 function Wow:advance(seconds)
 	local target = self.state.uptime + seconds
@@ -411,14 +420,22 @@ function Wow:advance(seconds)
 			break
 		end
 		local timer = table.remove(self.timers, best)
-		self.state.time = self.state.time + (timer.at - self.state.uptime)
-		self.state.uptime = timer.at
+		self.state.time = ms(self.state.time + (timer.at - self.state.uptime))
+		self.state.uptime = ms(timer.at)
 		if not timer.cancelled then
 			self:_protected(timer.fn)
 		end
 	end
-	self.state.time = self.state.time + (target - self.state.uptime)
-	self.state.uptime = target
+	self.state.time = ms(self.state.time + (target - self.state.uptime))
+	self.state.uptime = ms(target)
+end
+
+--- Show an item's tooltip, as hovering it or clicking its link does: runs the
+--- TooltipDataProcessor post-calls for item tooltips.
+function Wow:hoverItem(itemID)
+	for _, fn in ipairs(self.tooltipPostCalls[self.env.Enum.TooltipDataType.Item] or {}) do
+		self:_protected(fn, {}, { type = 0, id = itemID, lines = {} })
+	end
 end
 
 --- Type a slash command, e.g. wow:slash("/scry status").

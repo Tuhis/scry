@@ -15,6 +15,18 @@ commands.status = function()
 			ns.Log:ErrorCount()
 		)
 	)
+	local p = ns.ItemInfo:Progress()
+	print(
+		("Scry item info: walk %s, %d found, %d recorded, %d unchanged, %d pending, %d requested, %d failed"):format(
+			p.walked,
+			p.found,
+			p.recorded,
+			p.unchanged,
+			p.pending,
+			p.requested,
+			p.failed
+		)
+	)
 end
 
 commands.dev = function(arg)
