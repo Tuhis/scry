@@ -93,7 +93,8 @@ whenever a real game session teaches you something; cite the evidence.
   With a `CreateSettingsButtonInitializer` "Reload UI" button on Scry's
   Options page, searching the options for "UI" or hovering the Discord
   sign-in button (Options > Social) showed "Scry has been blocked from an
-  action only available to the Blizzard UI". Cause, from Blizzard's source:
+  action only available to the Blizzard UI", and the report logged
+  `ADDON_ACTION_FORBIDDEN: IsUserOAuthed()` 3 times. Cause, from Blizzard's source:
   the settings list pools button frames across pages, and the Discord
   button calls the restricted `C_Discord.IsUserOAuthed()` from a frame
   Scry's button tainted. Keep addon settings pages free of button controls.
