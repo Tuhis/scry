@@ -283,7 +283,8 @@ game client is the only source. Classic's items are not recorded.
 - **Split across characters.** The section is per character like every other
   one, but an item is written to the logged-in character's section only when
   no character on the account already has the same data for it in the same
-  language. To get the full table, **merge the `itemInfo` sections of all
+  language (line colours are not compared: they depend on the character), and
+  the character's own entry is not already the same. To get the full table, **merge the `itemInfo` sections of all
   characters and keep, per item, the entry with the newest `seenAt`**. Entries
   are added and updated, never removed: when an item changes (a hotfix), the
   character that sees the change writes the new entry with a newer `seenAt`,

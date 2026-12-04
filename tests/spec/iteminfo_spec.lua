@@ -364,6 +364,55 @@ describe("module: itemInfo", function()
 		assert.is_table(other[270001])
 	end)
 
+	it("shares items across characters that draw the tooltip differently, without rewriting them", function()
+		local RED = { 1, 0.125, 0.125 }
+		local altGUID = "Player-1234-0ABCDEF1"
+		local function alt(saved, time)
+			local w = Wow.new({ saved = saved, time = time, player = { name = "Alt", guid = altGUID } })
+			-- A level 20 alt: the level requirement is red. A recipe it already knows.
+			local p = pauldrons()
+			p.lines[6] = { leftText = "Requires Level 39", leftColor = RED }
+			w.state.items[274638] = p
+			w.state.items[270001] = {
+				name = "Pattern: A",
+				lines = { { leftText = "Pattern: A" }, { leftText = "Already known", leftColor = RED } },
+			}
+			return w:login()
+		end
+		local function main(saved, time)
+			return Wow.new({
+				saved = saved,
+				time = time,
+				items = { [274638] = pauldrons(), [270001] = { name = "Pattern: A" } },
+			}):login()
+		end
+		local function items(w, guid)
+			local s = w.env.ScryDB.characters[guid].itemInfo
+			return s and s.items or {}
+		end
+
+		local w = main(nil, 1700000000)
+		w:advance(60)
+		local saved = w:logout()
+		-- Only the colour differs: the alt does not copy the pauldrons. The recipe
+		-- has an extra line for the alt, so the alt keeps its own entry for it.
+		w = alt(saved, 1700001000)
+		w:advance(60)
+		assert.is_nil(items(w, altGUID)[274638])
+		assert.equals(1700001025, items(w, altGUID)[270001].seenAt)
+		saved = w:logout()
+		-- Later sessions of either character rewrite nothing.
+		w = main(saved, 1700002000)
+		w:advance(60)
+		assert.equals(1700000025, items(w, GUID)[270001].seenAt)
+		saved = w:logout()
+		w = alt(saved, 1700003000)
+		w:advance(60)
+		w:assertNoErrors()
+		assert.equals(1700001025, items(w, altGUID)[270001].seenAt)
+		assert.is_nil(items(w, altGUID)[274638])
+	end)
+
 	it("re-reads recorded items found by the walk only when they are cached", function()
 		local wow = Wow.new({ items = { [270001] = { name = "A" } } }):login()
 		wow:advance(30)

@@ -212,17 +212,23 @@ local function read(itemID)
 	return entry
 end
 
-local function same(a, b)
+-- Keys left out of a comparison: when the entry was written, and the line colours,
+-- which depend on the character (an unmet requirement is red).
+local SKIP_ALWAYS = { seenAt = true }
+local SKIP_COLOURS = { seenAt = true, leftColor = true, rightColor = true }
+
+local function same(a, b, skip)
 	if type(a) ~= "table" or type(b) ~= "table" then
 		return a == b
 	end
+	skip = skip or SKIP_ALWAYS
 	for k, v in pairs(a) do
-		if k ~= "seenAt" and not same(v, b[k]) then
+		if not skip[k] and not same(v, b[k], skip) then
 			return false
 		end
 	end
 	for k in pairs(b) do
-		if k ~= "seenAt" and a[k] == nil then
+		if not skip[k] and a[k] == nil then
 			return false
 		end
 	end
@@ -237,7 +243,13 @@ local function record(itemID)
 		return false
 	end
 	status[itemID] = "done"
-	if same(entry, latest(itemID)) then
+	-- Unchanged when it matches the newest entry on the account apart from colours,
+	-- or exactly matches this character's own entry. Without the second test, two
+	-- characters whose tooltips differ (an "Already known" line) would rewrite
+	-- their entries every session, each newer than the other's.
+	local own = ns.DB:Peek("itemInfo")
+	own = own and own.locale == GetLocale() and type(own.items) == "table" and own.items[itemID]
+	if same(entry, latest(itemID), SKIP_COLOURS) or same(entry, own) then
 		stats.unchanged = stats.unchanged + 1
 		return true
 	end
