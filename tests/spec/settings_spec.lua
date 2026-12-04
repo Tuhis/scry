@@ -46,12 +46,12 @@ describe("settings", function()
 
 		wow = Wow.new({ saved = 'ScrySettings = "garbage"' }):login()
 		wow:assertNoErrors()
-		assert.same({ combatLogAtLogin = true }, wow.env.ScrySettings)
+		assert.same({ combatLogAtLogin = true, itemInfoLookup = true }, wow.env.ScrySettings)
 	end)
 end)
 
 describe("settings page", function()
-	it("is registered in Options > AddOns as Scry, with the combat log checkbox", function()
+	it("is registered in Options > AddOns as Scry, with the combat log and item info checkboxes", function()
 		local wow = Wow.new():login()
 		local category = scryCategory(wow)
 		assert.is_table(category)
@@ -62,7 +62,10 @@ describe("settings page", function()
 		end
 		-- No buttons: an addon button taints the pooled button frames that Blizzard's
 		-- Discord button reuses (see Config.lua).
-		assert.same({ "header", "checkbox" }, kinds)
+		assert.same({ "header", "checkbox", "header", "checkbox" }, kinds)
+		local lookup = scryCategory(wow).settings.SCRY_ITEMINFOLOOKUP
+		assert.equals(lookup, category.elements[4].data.setting)
+		assert.is_true(lookup.defaultValue)
 		local setting = combatLogSetting(wow)
 		assert.equals(setting, category.elements[2].data.setting)
 		assert.is_true(setting.defaultValue)

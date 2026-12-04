@@ -10,6 +10,7 @@ ns.Config = Config
 -- the default, unknown keys are dropped.
 local DEFAULTS = {
 	combatLogAtLogin = true,
+	itemInfoLookup = true,
 }
 Config.DEFAULTS = DEFAULTS
 
@@ -87,6 +88,17 @@ function Config:RegisterPanel()
 			.. "so combat is written to a file in the game's Logs folder for log analysis tools.\n\n"
 			.. "Turning this on also starts combat logging right away. Turning it off does not stop "
 			.. "a log that is already running: type /combatlog for that."
+	)
+
+	layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Item info"))
+	checkbox(
+		category,
+		"itemInfoLookup",
+		"Look up WoW: Forever's items in the background",
+		"Scry records what WoW: Forever's own items are and do (stats and tooltip) for external apps. "
+			.. "Items you come across are always recorded. With this on, Scry also asks the server "
+			.. "about the items you have not seen, a couple per second, never in combat.\n\n"
+			.. "Turn it off if you suspect it slows anything down."
 	)
 
 	-- No buttons on this page (CreateSettingsButtonInitializer): the settings list

@@ -27,6 +27,7 @@
       "minimum": 0
     },
     "count": { "type": "integer", "minimum": 0 },
+    "rgb": { "description": "Colour as six lowercase hex digits, rrggbb.", "type": "string", "pattern": "^[0-9a-f]{6}$" },
     "idKeys": { "description": "Keys are numeric game IDs.", "pattern": "^[0-9]+$" },
     "meta": {
       "type": "object",
@@ -82,6 +83,7 @@
         "skills": { "$ref": "#/$defs/skills" },
         "professions": { "$ref": "#/$defs/professions" },
         "merchants": { "$ref": "#/$defs/merchants" },
+        "itemInfo": { "$ref": "#/$defs/itemInfo" },
         "spells": { "$ref": "#/$defs/spells" },
         "legacy": { "$ref": "#/$defs/legacy" },
         "equipment": { "$ref": "#/$defs/equipment" },
@@ -203,6 +205,60 @@
                 "additionalProperties": { "enum": ["optimal", "medium", "easy", "trivial"] }
               },
               "scannedAt": { "description": "When this profession's window was last read.", "$ref": "#/$defs/timestamp" }
+            }
+          }
+        },
+        "updatedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "itemInfo": {
+      "description": "What WoW: Forever's own items (item ID 25000 and up) are and do, as the game client knows them: items the character came across plus items looked up in the background. Game data rather than character state. Entries are added and updated, never removed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locale", "items", "updatedAt"],
+      "properties": {
+        "locale": { "description": "Client language of name and lines, e.g. \"enGB\". The items are dropped and collected again when it changes.", "type": "string", "pattern": "^[a-z]{2}[A-Z]{2}$" },
+        "items": {
+          "description": "Item ID (25000 and up) -> what the game says about it. Written only once the client has the item's data.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/idKeys" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "itemLevel", "classID", "subclassID", "bindType", "stats", "lines", "seenAt"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "quality": { "description": "Enum.ItemQuality: 0 Poor, 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Artifact, 7 Heirloom. Absent when the client reported none.", "type": "integer", "minimum": 0 },
+              "itemLevel": { "type": "integer", "minimum": 0 },
+              "requiredLevel": { "description": "Absent when there is none.", "type": "integer", "minimum": 1 },
+              "classID": { "description": "Item class (Enum.ItemClass), e.g. 2 weapon, 4 armor.", "type": "integer", "minimum": 0 },
+              "subclassID": { "description": "Item subclass within classID, e.g. armor 1 cloth, 2 leather, 3 mail, 4 plate.", "type": "integer", "minimum": 0 },
+              "equipLoc": { "description": "Inventory type token, e.g. \"INVTYPE_SHOULDER\". Absent for items that are not worn.", "type": "string", "pattern": "^INVTYPE_[A-Z0-9_]+$" },
+              "bindType": { "description": "Enum.ItemBind, as C_Item.GetItemInfo returns it: 0 none, 1 on pickup, 2 on equip, 3 on use, 4 quest.", "type": "integer", "minimum": 0 },
+              "sellPrice": { "description": "Copper a vendor pays for one. Absent when it cannot be sold.", "type": "integer", "minimum": 1 },
+              "stats": {
+                "description": "C_Item.GetItemStats: locale-independent stat token (e.g. ITEM_MOD_STAMINA_SHORT, RESISTANCE0_NAME for armor) -> amount. Empty for an item without stats.",
+                "type": "object",
+                "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" },
+                "additionalProperties": { "type": "number" }
+              },
+              "lines": {
+                "description": "The tooltip as the game draws it for the recording character, in order. Lines without text and the sell price line are left out.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["left"],
+                  "properties": {
+                    "left": { "description": "Left text; \"\" when the line has only a right text.", "type": "string" },
+                    "leftColor": { "description": "rrggbb; absent for white.", "$ref": "#/$defs/rgb" },
+                    "right": { "description": "Right text. Absent when empty.", "type": "string", "minLength": 1 },
+                    "rightColor": { "description": "rrggbb; absent for white or without a right text.", "$ref": "#/$defs/rgb" }
+                  }
+                }
+              },
+              "seenAt": { "description": "When this entry was last written: first recorded, or the item's data changed.", "$ref": "#/$defs/timestamp" }
             }
           }
         },

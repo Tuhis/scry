@@ -23,7 +23,7 @@ ScryDB = {
 					["free"] = 97,
 					["total"] = 98,
 				},
-				["updatedAt"] = 1700000120,
+				["updatedAt"] = 1700000125,
 				["vendorValue"] = 520,
 			},
 			["character"] = {
@@ -43,7 +43,7 @@ ScryDB = {
 				["race"] = "Human",
 				["restedXp"] = 300,
 				["sex"] = "female",
-				["updatedAt"] = 1700000135,
+				["updatedAt"] = 1700000140,
 				["xp"] = 1500,
 				["xpMax"] = 20000,
 				["zone"] = 1453,
@@ -60,12 +60,85 @@ ScryDB = {
 						["itemID"] = 10504,
 						["link"] = "|cff0070dd|Hitem:10504::::::::80:::::|h[Green Lens]|h|r",
 					}, -- [1]
+					[3] = {
+						["itemID"] = 274638,
+						["link"] = "|cff0070dd|Hitem:274638::::::::80:::::|h[Sandfury Pauldrons]|h|r",
+					},
 					[16] = {
 						["itemID"] = 2092,
 						["link"] = "|cffffffff|Hitem:2092:7:::::::80:::::|h[Worn Dagger]|h|r",
 					},
 				},
 				["updatedAt"] = 1700000000,
+			},
+			["itemInfo"] = {
+				["items"] = {
+					[273883] = {
+						["bindType"] = 1,
+						["classID"] = 12,
+						["itemLevel"] = 1,
+						["lines"] = {
+							{
+								["left"] = "Ca'zass's Head",
+							}, -- [1]
+						},
+						["name"] = "Ca'zass's Head",
+						["quality"] = 1,
+						["seenAt"] = 1700000120,
+						["stats"] = {
+						},
+						["subclassID"] = 0,
+					},
+					[274638] = {
+						["bindType"] = 1,
+						["classID"] = 4,
+						["equipLoc"] = "INVTYPE_SHOULDER",
+						["itemLevel"] = 44,
+						["lines"] = {
+							{
+								["left"] = "Sandfury Pauldrons",
+								["leftColor"] = "0070dd",
+							}, -- [1]
+							{
+								["left"] = "Binds when picked up",
+							}, -- [2]
+							{
+								["left"] = "Shoulder",
+								["right"] = "Mail",
+							}, -- [3]
+							{
+								["left"] = "220 Armor",
+							}, -- [4]
+							{
+								["left"] = "+9 Agility",
+							}, -- [5]
+							{
+								["left"] = "+8 Stamina",
+							}, -- [6]
+							{
+								["left"] = "Requires Level 39",
+								["leftColor"] = "ffd100",
+							}, -- [7]
+							{
+								["left"] = "Equip: Improves your chance to hit by 1%.",
+								["leftColor"] = "1eff00",
+							}, -- [8]
+						},
+						["name"] = "Sandfury Pauldrons",
+						["quality"] = 3,
+						["requiredLevel"] = 39,
+						["seenAt"] = 1700000000,
+						["sellPrice"] = 1532,
+						["stats"] = {
+							["ITEM_MOD_AGILITY_SHORT"] = 9,
+							["ITEM_MOD_STAMINA_SHORT"] = 8,
+							["RESISTANCE0_NAME"] = 220,
+						},
+						["subclassID"] = 3,
+					},
+				},
+				["locale"] = "enUS",
+				["updatedAt"] = 1700000120,
 			},
 			["legacy"] = {
 				["challenges"] = {
@@ -129,15 +202,15 @@ ScryDB = {
 					[1250] = {
 						["faction"] = "Alliance",
 						["map"] = 1453,
-						["seenAt"] = 1700000120,
+						["seenAt"] = 1700000125,
 					},
 					[3002] = {
 						["faction"] = "Neutral",
 						["map"] = 1429,
-						["seenAt"] = 1700000125,
+						["seenAt"] = 1700000130,
 					},
 				},
-				["updatedAt"] = 1700000125,
+				["updatedAt"] = 1700000130,
 			},
 			["money"] = {
 				["copper"] = 1234567,
@@ -146,7 +219,7 @@ ScryDB = {
 			["played"] = {
 				["thisLevel"] = 1200,
 				["total"] = 360000,
-				["updatedAt"] = 1700000120,
+				["updatedAt"] = 1700000125,
 			},
 			["professions"] = {
 				["known"] = {
@@ -159,10 +232,10 @@ ScryDB = {
 							2329, -- [1]
 							2330, -- [2]
 						},
-						["scannedAt"] = 1700000120,
+						["scannedAt"] = 1700000125,
 					},
 				},
-				["updatedAt"] = 1700000120,
+				["updatedAt"] = 1700000125,
 			},
 			["pvp"] = {
 				["highestRank"] = 0,
@@ -391,6 +464,8 @@ ScryDB = {
 			[4470] = "Simple Wood",
 			[6948] = "Hearthstone",
 			[10504] = "Green Lens",
+			[273883] = "Ca'zass's Head",
+			[274638] = "Sandfury Pauldrons",
 		},
 		["locale"] = "enUS",
 		["maps"] = {

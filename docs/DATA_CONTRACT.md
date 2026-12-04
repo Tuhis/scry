@@ -115,6 +115,30 @@ Schema describes that JSON form.
         },
         "updatedAt": 1700003600
       },
+      "itemInfo": {            // WoW: Forever's own items, see "Item info" below
+        "locale": "enGB",      // client language of name and lines
+        "items": {             // item ID (25000 and up)
+          "274638": {
+            "name": "Sandfury Pauldrons",
+            "quality": 3,      // Enum.ItemQuality; absent when the client reported none
+            "itemLevel": 44,
+            "requiredLevel": 39,               // absent when none
+            "classID": 4, "subclassID": 3,     // Enum.ItemClass, subclass (armor: 3 = mail)
+            "equipLoc": "INVTYPE_SHOULDER",    // absent for items that are not worn
+            "bindType": 1,     // Enum.ItemBind: 0 none, 1 on pickup, 2 on equip, 3 on use, 4 quest
+            "sellPrice": 1532, // copper; absent when it cannot be sold
+            "stats": { "ITEM_MOD_AGILITY_SHORT": 9, "ITEM_MOD_STAMINA_SHORT": 8, "RESISTANCE0_NAME": 220 },
+            "lines": [         // the tooltip as the game draws it, in order
+              { "left": "Sandfury Pauldrons", "leftColor": "0070dd" },
+              { "left": "Binds when picked up" },
+              { "left": "Shoulder", "right": "Mail" },
+              { "left": "Equip: Improves your chance to hit by 1%.", "leftColor": "1eff00" }
+            ],                 // colours rrggbb, absent for white; right absent when empty
+            "seenAt": 1700003600   // when this entry was last written
+          }
+        },
+        "updatedAt": 1700003600
+      },
       "spells": {
         "player": { "143": { "passive": false, "rank": 2 }, "11103": { "passive": true } },
         "pet": { "17253": { "passive": false, "rank": 3 } },  // absent if no pet was seen
@@ -159,6 +183,7 @@ Schema describes that JSON form.
 | `skills` | login, skill change | Skill levels of professions are here; skill lines under a collapsed header in the game's skill window may be missing. |
 | `professions` | **only when that profession's window is opened**, plus each newly learned recipe | A profession is absent until its window was opened once. Check `scannedAt`. `difficulty` is each recipe's colour for the character's skill at `scannedAt` (optimal = orange, medium = yellow, easy = green, trivial = grey); it goes stale as the skill rises until the window is opened again, and is absent for professions last read by an addon version without it. |
 | `merchants` | **only while a merchant window is open** | Absent until the first merchant visit with the addon. Entries are added and updated, never removed. See "Merchants" below. |
+| `itemInfo` | whenever the character comes across one of WoW: Forever's own items, and in the background (lookup) | Absent until the first such item. Spread over the account's characters: merge all of them. Entries are added and updated, never removed. See "Item info" below. |
 | `spells` | login, spellbook change | Known spells only. `rank` is absent for spells without ranks. `pet` keeps the last seen pet's spells. |
 | `legacy` | login, tree or point change; `challenges` a few seconds after login and on completion | `points.unspent`/`spent` are absent if the client did not report the point currency. Only nodes with a rank and completed challenges are listed. |
 | `equipment` | login, equipment change | Slot IDs: 1 head, 2 neck, 3 shoulder, 4 shirt, 5 chest, 6 waist, 7 legs, 8 feet, 9 wrist, 10 hands, 11-12 rings, 13-14 trinkets, 15 back, 16 main hand, 17 off hand, 18 ranged, 19 tabard. |
@@ -179,7 +204,7 @@ into text, one map per kind of ID:
 
 | Map | Names the IDs in |
 |---|---|
-| `items` | `bags.items`, `bank.items`, `equipment.slots[].itemID`, `merchants.items` |
+| `items` | `bags.items`, `bank.items`, `equipment.slots[].itemID`, `merchants.items`, `itemInfo.items` |
 | `spells` | `spells.player`, `spells.pet`, `professions.known[].recipes` (recipes are spells) |
 | `skills` | `skills.lines`, `professions.known` |
 | `factions` | `reputations.factions` |
@@ -227,6 +252,64 @@ character because what a character can reach (faction, reputation) differs.
 - Nothing is ever removed: an item a merchant stopped selling keeps its entry.
   The merchant window may filter its list (by class, for gear); items hidden
   by the filter are not seen.
+
+### Item info
+
+`itemInfo` describes **WoW: Forever's own items**: the gear, quest items, recipes
+and so on that Forever added. Battle.net's game data API has Classic's items
+(namespaces `static-classic1x` and `static-forever`) but not Forever's new ones,
+and the game hides new items from its data files until they are revealed, so the
+game client is the only source. Classic's items are not recorded.
+
+- **Which items: by ID.** Every item with an ID from 25000 to 400000, of every
+  item class. Classic's items end below 25000 (the highest in a community
+  dungeon loot table of 1,812 items is 24102); Forever's new items are in the
+  2xxxxx range (the lowest in that table is 226404, the highest 287068). The gap
+  in between may hold a few items Classic Era added after 1.12; they are
+  recorded too. 400000 leaves room for new items; a selftest warns when the
+  highest item the client knows comes within 50000 of it.
+- **How items get in.** Items the character comes across: equipped, in bags
+  or bank, sold by a merchant, in a loot window or a loot roll, in any item
+  tooltip shown (hovered or a chat link clicked), linked in chat, or loaded by
+  the client for any other reason. Plus a **background lookup** (the setting
+  "Look up WoW: Forever's items in the background", on by default): after login
+  the addon walks the ID range through the client's own item table, which needs
+  no server traffic, and asks the server for the items it has no data for, at
+  most 2 requests a second and 4 unanswered at a time, never in combat. An item
+  the server gives no data for (hidden until revealed) is tried again in a later
+  session.
+- **Complete or absent.** An entry is written only once the client has the
+  item's data; the section never holds a half-filled entry.
+- **Split across characters.** The section is per character like every other
+  one, but an item is written to the logged-in character's section only when
+  no character on the account already has the same data for it in the same
+  language (line colours are not compared: they depend on the character), and
+  the character's own entry is not already the same. To get the full table, **merge the `itemInfo` sections of all
+  characters and keep, per item, the entry with the newest `seenAt`**. Entries
+  are added and updated, never removed: when an item changes (a hotfix), the
+  character that sees the change writes the new entry with a newer `seenAt`,
+  and the old one stays where it was.
+- `seenAt` is when the entry was written: first recorded, or found changed.
+  Seeing an unchanged item again does not touch it.
+- `name` and `lines` are in the client's language (`locale`). A character
+  whose client language changes drops its `items` and collects them again.
+- `stats` holds C_Item.GetItemStats as is: locale-independent tokens such as
+  `ITEM_MOD_STAMINA_SHORT`, `ITEM_MOD_AGILITY_SHORT`, `RESISTANCE0_NAME` (armor),
+  `ITEM_MOD_DAMAGE_PER_SECOND_SHORT` (a weapon's damage per second, not a whole
+  number). Empty for an item without stats. It is the base item: random
+  suffixes ("of the Bear") are not included.
+- `lines` is the tooltip in the game's order, as drawn **for the character that
+  recorded it**: a requirement the character does not meet (level, class, an
+  armor type it cannot wear) is in the game's red, and lines such as
+  "Already known" depend on the character. Lines without text (blank lines,
+  separators) and the sell price (drawn as coins; see `sellPrice`) are left out.
+  `left` is `""` for a line with only a right text. A line the client gives no
+  colour is recorded in the colour the game draws it in, `NORMAL_FONT_COLOR`
+  (gold, `ffd100`).
+- Size: about 1.1 KB per piece of gear in the file (the 8-line tooltip in
+  `tests/golden/Scry.lua`), 0.35 KB for an item with a one-line tooltip. How
+  many items the client knows is not measured yet: the dev build logs the
+  count after each lookup.
 
 ### Recipe IDs
 

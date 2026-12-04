@@ -19,8 +19,44 @@ local function scenario()
 		addonVersion = "0.1.0", -- pinned: the TOC's version changes with every release
 		player = { guild = { name = "Scryers", rankName = "Officer", rankIndex = 1 } },
 		spellbook = { pet = { { spellID = 17253, name = "Bite", subName = "Rank 3" } } },
+		-- Forever's own items: equipped gear the client has loaded, and an item it
+		-- knows of but has to ask the server about (found by the background lookup).
+		items = {
+			[274638] = {
+				name = "Sandfury Pauldrons",
+				quality = 3,
+				itemLevel = 44,
+				minLevel = 39,
+				equipLoc = "INVTYPE_SHOULDER",
+				classID = 4,
+				subclassID = 3,
+				bindType = 1,
+				sellPrice = 1532,
+				stats = { ITEM_MOD_AGILITY_SHORT = 9, ITEM_MOD_STAMINA_SHORT = 8, RESISTANCE0_NAME = 220 },
+				lines = {
+					{ leftText = "Sandfury Pauldrons", leftColor = { 0, 0.439, 0.867 }, type = 22 },
+					{ leftText = "Binds when picked up", leftColor = { 1, 1, 1 }, type = 20 },
+					{ leftText = "Shoulder", leftColor = { 1, 1, 1 }, rightText = "Mail", rightColor = { 1, 1, 1 } },
+					{ leftText = "220 Armor", leftColor = { 1, 1, 1 } },
+					{ leftText = "+9 Agility", leftColor = { 1, 1, 1 } },
+					{ leftText = "+8 Stamina", leftColor = { 1, 1, 1 } },
+					{ leftText = "Requires Level 39" },
+					{ leftText = "Equip: Improves your chance to hit by 1%.", leftColor = { 0.118, 1, 0 } },
+					{ leftText = "", type = 11, price = 1532 },
+				},
+			},
+			[273883] = { name = "Ca'zass's Head", classID = 12, bindType = 1, cached = false },
+		},
+		equipment = {
+			[3] = { id = 274638, link = "|cff0070dd|Hitem:274638::::::::80:::::|h[Sandfury Pauldrons]|h|r" },
+		},
 	}):login()
 	wow:advance(120)
+	for _, itemID in ipairs(wow.itemRequests) do
+		wow.state.items[itemID].cached = true
+		wow:fire("ITEM_DATA_LOAD_RESULT", itemID, true)
+	end
+	wow:advance(5)
 	wow:fire("PLAYER_LEVEL_UP", 81)
 	wow:fire("BANKFRAME_OPENED")
 	wow:fire("BANKFRAME_CLOSED")
@@ -63,7 +99,7 @@ local function scenario()
 		bags = { [0] = { slots = { [2] = false, [5] = false } }, [1] = { size = 0, slots = { [1] = false } } },
 		traits = { activeClassConfig = false, trees = { [1187] = { [5001] = 0 }, [1188] = { [5101] = 0 } } },
 		spec = { index = 0 },
-		equipment = { [1] = false, [16] = false },
+		equipment = { [1] = false, [3] = false, [16] = false },
 	}):login()
 	alt:logout()
 	-- Only ScryDB is the contract; ScryDevDB is a debugging aid.
