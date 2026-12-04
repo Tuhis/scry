@@ -104,8 +104,10 @@ whenever a real game session teaches you something; cite the evidence.
   dozen are scattered from 30000 to 189999. `C_Item.GetItemInfo` returned
   equipLoc `INVTYPE_NON_EQUIP_IGNORE` (never `""`) for every item that is not
   worn, and classID/subclassID `-1` with quality 8 for the WoW Token
-  (122270, 122284). 5 of the first requested items got no data from the server
-  (34109, 47196, 202254, 204804, 204807).
+  (122270, 122284). The server answered `ITEM_DATA_LOAD_RESULT` with
+  success = false for 75 IDs in the first ~6 minutes of requests, nearly all
+  in 202000-209999 (hidden, unreleased items; 34109 and 47196 too). The next
+  session did not ask for them again (their saved timestamps did not change).
 
 ## Working with the human
 
