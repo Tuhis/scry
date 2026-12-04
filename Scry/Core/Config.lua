@@ -89,25 +89,13 @@ function Config:RegisterPanel()
 			.. "a log that is already running: type /combatlog for that."
 	)
 
-	-- Optional extra: the page must not depend on it. (In the simulator the Blizzard
-	-- file defining CreateSettingsButtonInitializer fails to load; a selftest checks
-	-- the real client has it.)
-	if CreateSettingsButtonInitializer then
-		layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Exported data"))
-		layout:AddInitializer(
-			CreateSettingsButtonInitializer(
-				"Save data now",
-				"Reload UI",
-				function()
-					ReloadUI()
-				end,
-				"The game writes Scry's data file only when the UI reloads or you log out. "
-					.. "Reload now to hand the latest data to external apps.",
-				true
-			)
-		)
-		self.hasReloadButton = true
-	end
+	-- No buttons on this page (CreateSettingsButtonInitializer): the settings list
+	-- reuses one pool of button frames for every page, and a frame that once showed
+	-- an addon's button stays tainted. Blizzard's Discord button then calls the
+	-- restricted C_Discord.IsUserOAuthed() from it and the game blocks the call and
+	-- blames Scry ("Scry has been blocked from an action only available to the
+	-- Blizzard UI", seen in game 2026-12-05; the cause is read from Blizzard's source).
+	-- Saving data is /scry rl.
 
 	Settings.RegisterAddOnCategory(category)
 	self.category = category
@@ -132,5 +120,4 @@ ns.SelfTest:Register("config: settings page is registered", function()
 	assert(Config.category, "no settings category")
 	local id = Config.category:GetID()
 	assert(type(id) == "number", "category ID is " .. tostring(id))
-	assert(Config.hasReloadButton, "CreateSettingsButtonInitializer is missing: no Reload UI button")
 end)

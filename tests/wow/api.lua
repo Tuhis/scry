@@ -133,10 +133,6 @@ return function(wow, env)
 	env.CreateSettingsListSectionHeaderInitializer = function(name, tooltip)
 		return element("header", { name = name, tooltip = tooltip })
 	end
-	env.CreateSettingsButtonInitializer = function(name, buttonText, buttonClick, tooltip, addSearchTags)
-		assert(addSearchTags ~= nil) -- the real one asserts this too
-		return element("button", { name = name, buttonText = buttonText, buttonClick = buttonClick, tooltip = tooltip })
-	end
 	env.Settings = wow:namespace("Settings", {
 		VarType = { Boolean = "boolean", String = "string", Number = "number" },
 		Default = { True = true, False = false },

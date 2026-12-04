@@ -89,6 +89,15 @@ whenever a real game session teaches you something; cite the evidence.
   Strong Flux 1800c; those base prices are from memory). The character's
   standing with Stormwind was not recorded. A character at that standing never
   sees the base price.
+- **Settings page buttons taint Blizzard's** (seen in game, 2026-12-05).
+  With a `CreateSettingsButtonInitializer` "Reload UI" button on Scry's
+  Options page, searching the options for "UI" or hovering the Discord
+  sign-in button (Options > Social) showed "Scry has been blocked from an
+  action only available to the Blizzard UI", and the report logged
+  `ADDON_ACTION_FORBIDDEN: IsUserOAuthed()` 3 times. Cause, from Blizzard's source:
+  the settings list pools button frames across pages, and the Discord
+  button calls the restricted `C_Discord.IsUserOAuthed()` from a frame
+  Scry's button tainted. Keep addon settings pages free of button controls.
 
 ## Working with the human
 
