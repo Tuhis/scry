@@ -9,8 +9,9 @@
 --     tooltip shown, item links in chat, and any item data the client receives;
 --   * looked up: a walk over FIRST_ID..LAST_ID with C_Item.GetItemInfoInstant
 --     (client-local, no server traffic) finds the items the client knows of, and
---     the ones not cached yet are requested from the server, a few per second,
---     never in combat (setting itemInfoLookup).
+--     the ones not cached yet are requested from the server, one per second,
+--     never in combat (setting itemInfoLookup). An item the server has no data
+--     for is not asked for again for a week (ScryCache.itemInfoUnavailable).
 -- An item is written only once the client has its data; an incomplete read is
 -- retried, never written.
 --
@@ -32,7 +33,8 @@ local WALK_STEP = 2500 -- IDs per walk tick
 local WALK_INTERVAL = 0.1
 local PUMP_INTERVAL = 0.5
 local READS_PER_PUMP = 10 -- tooltips built per pump tick (client-local)
-local REQUESTS_PER_PUMP = 1 -- server requests per pump tick: at most 2 per second
+local REQUEST_INTERVAL = 1 -- seconds between server requests: at most 1 per second
+local RETRY_UNAVAILABLE = 7 * 86400 -- seconds before asking again about an item the server had no data for
 local MAX_IN_FLIGHT = 4 -- server requests awaiting an answer
 local REQUEST_TIMEOUT = 30 -- seconds; an unanswered request counts as failed
 local SETTLE = 1 -- seconds between the item data arriving and reading the tooltip
@@ -43,6 +45,7 @@ local status = {}
 local seenQueue, walkQueue = {}, {} -- FIFO lists of item IDs; seen items go first
 local inFlight, inFlightCount = {}, 0 -- itemID -> GetTime() of the request
 local pumping = false
+local lastRequestAt = nil -- GetTime() of the last server request
 ---@class ScryItemWalk
 ---@field next number next item ID to look at
 ---@field found number items the client knows of
@@ -55,6 +58,24 @@ local pumping = false
 local walk = nil
 local stats = { recorded = 0, unchanged = 0, failed = 0, requested = 0 }
 ItemInfo.stats = stats
+
+-- itemID -> GetServerTime() when the server last had no data for it. Kept in the
+-- ScryCache SavedVariable (account-wide, not part of the data contract) so the walk
+-- does not ask about the same hidden items every session.
+local function unavailable()
+	if type(ScryCache) ~= "table" then
+		ScryCache = {}
+	end
+	if type(ScryCache.itemInfoUnavailable) ~= "table" then
+		ScryCache.itemInfoUnavailable = {}
+	end
+	return ScryCache.itemInfoUnavailable
+end
+
+local function recentlyUnavailable(itemID)
+	local at = unavailable()[itemID]
+	return type(at) == "number" and GetServerTime() - at < RETRY_UNAVAILABLE
+end
 
 local function lookupEnabled()
 	return ns.Config:Get("itemInfoLookup")
@@ -203,7 +224,8 @@ local function read(itemID)
 		requiredLevel = (type(minLevel) == "number" and minLevel > 0) and minLevel or nil,
 		classID = classID,
 		subclassID = subclassID,
-		equipLoc = text(equipLoc),
+		-- Forever reports INVTYPE_NON_EQUIP_IGNORE for every item that is not worn.
+		equipLoc = equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" and text(equipLoc) or nil,
 		bindType = type(bindType) == "number" and bindType or 0,
 		sellPrice = (type(sellPrice) == "number" and sellPrice > 0) and sellPrice or nil,
 		stats = readStats(link),
@@ -243,6 +265,7 @@ local function record(itemID)
 		return false
 	end
 	status[itemID] = "done"
+	unavailable()[itemID] = nil
 	-- Unchanged when it matches the newest entry on the account apart from colours,
 	-- or exactly matches this character's own entry. Without the second test, two
 	-- characters whose tooltips differ (an "Already known" line) would rewrite
@@ -303,6 +326,7 @@ local function process(itemID, canRequest)
 		return "blocked"
 	end
 	status[itemID] = "requested"
+	lastRequestAt = GetTime()
 	inFlight[itemID] = GetTime()
 	inFlightCount = inFlightCount + 1
 	stats.requested = stats.requested + 1
@@ -320,11 +344,13 @@ pump = function()
 				fail(itemID)
 			end
 		end
-		local reads, requests = 0, 0
+		local reads = 0
 		for _, queue in ipairs({ seenQueue, walkQueue }) do
 			local allowRequests = queue == seenQueue or lookupEnabled()
 			while queue[1] and reads < READS_PER_PUMP do
-				local canRequest = allowRequests and requests < REQUESTS_PER_PUMP and inFlightCount < MAX_IN_FLIGHT
+				local canRequest = allowRequests
+					and inFlightCount < MAX_IN_FLIGHT
+					and (not lastRequestAt or GetTime() - lastRequestAt >= REQUEST_INTERVAL)
 				local result = process(queue[1], canRequest)
 				if result == "blocked" then
 					break
@@ -332,8 +358,6 @@ pump = function()
 				table.remove(queue, 1)
 				if result == "read" then
 					reads = reads + 1
-				elseif result == "requested" then
-					requests = requests + 1
 				end
 			end
 		end
@@ -392,8 +416,9 @@ local function onItemData(itemID, success)
 				end
 			end)
 		else
-			-- No data for the client: hidden until revealed, or no such item. Tried
-			-- again next session.
+			-- No data for the client: hidden until revealed, or no such item. The
+			-- walk asks again after RETRY_UNAVAILABLE; a sighting still reads it.
+			unavailable()[itemID] = GetServerTime()
 			fail(itemID)
 		end
 		ensurePump()
@@ -449,7 +474,8 @@ local function walkStep()
 			walk.byBand[band] = (walk.byBand[band] or 0) + 1
 			-- Recorded items are only re-read when that is free (cached); the rest
 			-- is requested. Seen items are already handled.
-			if status[itemID] == nil and (not latest(itemID) or C_Item.IsItemDataCachedByID(itemID)) then
+			local cached = C_Item.IsItemDataCachedByID(itemID)
+			if status[itemID] == nil and (cached or (not latest(itemID) and not recentlyUnavailable(itemID))) then
 				enqueue(walkQueue, itemID)
 			end
 		end

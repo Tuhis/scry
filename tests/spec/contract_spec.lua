@@ -46,6 +46,8 @@ local function scenario()
 				},
 			},
 			[273883] = { name = "Ca'zass's Head", classID = 12, bindType = 1, cached = false },
+			-- The WoW Token has no item class: -1 (seen in game 2026-12-05).
+			[122284] = { name = "WoW Token", quality = 8, classID = -1, subclassID = -1, bindType = 1 },
 		},
 		equipment = {
 			[3] = { id = 274638, link = "|cff0070dd|Hitem:274638::::::::80:::::|h[Sandfury Pauldrons]|h|r" },

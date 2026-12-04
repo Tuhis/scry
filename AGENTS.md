@@ -98,6 +98,16 @@ whenever a real game session teaches you something; cite the evidence.
   the settings list pools button frames across pages, and the Discord
   button calls the restricted `C_Discord.IsUserOAuthed()` from a frame
   Scry's button tainted. Keep addon settings pages free of button controls.
+- **Items the client knows** (seen in game, 2026-12-05, Scry's item walk with
+  `C_Item.GetItemInfoInstant` over IDs 25000-400000): 13269 items, lowest
+  33154, highest 291874. Almost all are 190000-289999 (Forever's own); a few
+  dozen are scattered from 30000 to 189999. `C_Item.GetItemInfo` returned
+  equipLoc `INVTYPE_NON_EQUIP_IGNORE` (never `""`) for every item that is not
+  worn, and classID/subclassID `-1` with quality 8 for the WoW Token
+  (122270, 122284). The server answered `ITEM_DATA_LOAD_RESULT` with
+  success = false for 75 IDs in the first ~6 minutes of requests, nearly all
+  in 202000-209999 (hidden, unreleased items; 34109 and 47196 too). The next
+  session did not ask for them again (their saved timestamps did not change).
 
 ## Working with the human
 
@@ -188,6 +198,7 @@ Scry/                     the addon; exactly what ships and what gets deployed
   Core/SelfTest.lua       in-game selftests
   Core/Slash.lua          /scry (settings page) | status | selftest | dev on|off | rl | shot | help
   Core/Config.lua         ns.Config -> ScrySettings (user settings, not the contract), Options > AddOns page
+                          (ScryCache: the addon's own bookkeeping, e.g. items the server had no data for; not the contract)
   Core/CombatLog.lua      turns on the combat log at login (setting combatLogAtLogin)
   Core/DB.lua also holds ScryDB.names (ID -> display name): call ns.DB:Name(kind, id, text) for every exported ID
   Core/Items.lua          ns.Items: container scan -> itemID counts + vendor value (bags, bank)
