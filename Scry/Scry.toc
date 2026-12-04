@@ -4,7 +4,7 @@
 # x-release-please-start-version
 ## Version: 0.4.0
 # x-release-please-end
-## SavedVariables: ScryDB, ScryDevDB, ScrySettings
+## SavedVariables: ScryDB, ScryDevDB, ScrySettings, ScryCache
 
 BuildInfo.lua
 Core/Init.lua

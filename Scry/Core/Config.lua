@@ -97,7 +97,7 @@ function Config:RegisterPanel()
 		"Look up WoW: Forever's items in the background",
 		"Scry records what WoW: Forever's own items are and do (stats and tooltip) for external apps. "
 			.. "Items you come across are always recorded. With this on, Scry also asks the server "
-			.. "about the items you have not seen, a couple per second, never in combat.\n\n"
+			.. "about the items you have not seen, one per second, never in combat.\n\n"
 			.. "Turn it off if you suspect it slows anything down."
 	)
 

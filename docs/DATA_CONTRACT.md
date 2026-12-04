@@ -20,6 +20,8 @@ containing these assignments:
   contract; may change at any time. Ignore it.
 - `ScrySettings`: the player's addon settings (`/scry`). Not part of the
   contract; ignore it.
+- `ScryCache`: the addon's own bookkeeping (for example which items the server
+  had no data for). Not part of the contract; ignore it.
 
 ## When it changes
 
@@ -275,9 +277,9 @@ game client is the only source. Classic's items are not recorded.
   "Look up WoW: Forever's items in the background", on by default): after login
   the addon walks the ID range through the client's own item table, which needs
   no server traffic, and asks the server for the items it has no data for, at
-  most 2 requests a second and 4 unanswered at a time, never in combat. An item
-  the server gives no data for (hidden until revealed) is tried again in a later
-  session.
+  most 1 request a second and 4 unanswered at a time, never in combat. An item
+  the server gives no data for (hidden until revealed) is not asked for again
+  for a week; coming across it still records it.
 - **Complete or absent.** An entry is written only once the client has the
   item's data; the section never holds a half-filled entry.
 - **Split across characters.** The section is per character like every other

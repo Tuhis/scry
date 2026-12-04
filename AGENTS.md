@@ -188,6 +188,7 @@ Scry/                     the addon; exactly what ships and what gets deployed
   Core/SelfTest.lua       in-game selftests
   Core/Slash.lua          /scry (settings page) | status | selftest | dev on|off | rl | shot | help
   Core/Config.lua         ns.Config -> ScrySettings (user settings, not the contract), Options > AddOns page
+                          (ScryCache: the addon's own bookkeeping, e.g. items the server had no data for; not the contract)
   Core/CombatLog.lua      turns on the combat log at login (setting combatLogAtLogin)
   Core/DB.lua also holds ScryDB.names (ID -> display name): call ns.DB:Name(kind, id, text) for every exported ID
   Core/Items.lua          ns.Items: container scan -> itemID counts + vendor value (bags, bank)

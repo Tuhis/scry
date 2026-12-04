@@ -182,12 +182,12 @@ describe("module: itemInfo", function()
 		serve(wow)
 		wow:advance(1) -- the tooltip is read a moment after the data arrives
 		assert.equals(requested, count(section(wow).items))
-		-- At most two requests per second.
-		for _ = 1, 10 do
+		-- At most one request per second.
+		for _ = 1, 12 do
 			local before = #wow.itemRequests
 			wow:advance(1)
 			local made = #wow.itemRequests - before
-			assert.is_true(made <= 2, "requests in one second: " .. made)
+			assert.is_true(made <= 1, "requests in one second: " .. made)
 			serve(wow)
 		end
 		wow:advance(2)
@@ -206,7 +206,7 @@ describe("module: itemInfo", function()
 		assert.same({ 270001 }, wow.itemRequests)
 	end)
 
-	it("leaves out items the server has no data for, and tries them again next session", function()
+	it("leaves out items the server has no data for, and asks again only after a week", function()
 		local wow = Wow.new({
 			items = {
 				[287005] = { name = "Sword of Dismemberment", hidden = true },
@@ -228,7 +228,33 @@ describe("module: itemInfo", function()
 		wow.itemRequests = {}
 		wow:reload()
 		wow:advance(30)
-		assert.same({ 287005 }, wow.itemRequests) -- 287006 is recorded: not requested again
+		assert.same({}, wow.itemRequests) -- 287006 is recorded, 287005 was asked for today
+		-- Coming across it still records it, should the server have revealed it.
+		wow.state.items[287005].hidden = false
+		wow:hoverItem(287005)
+		wow:advance(2)
+		serve(wow)
+		wow:advance(2)
+		assert.is_table(entry(wow, 287005))
+		assert.is_nil(wow.env.ScryCache.itemInfoUnavailable[287005]) -- forgotten once recorded
+		wow:assertNoErrors()
+	end)
+
+	it("asks again for an item the server had no data for once a week has passed", function()
+		local items = { [287005] = { name = "Sword of Dismemberment", hidden = true } }
+		local wow = Wow.new({ items = items }):login()
+		wow:advance(30)
+		serve(wow)
+		wow:advance(5)
+		local saved = wow:logout()
+		wow = Wow.new({ saved = saved, time = 1700000000 + 6 * 86400, items = items }):login()
+		wow:advance(30)
+		assert.same({}, wow.itemRequests)
+		saved = wow:logout()
+		wow = Wow.new({ saved = saved, time = 1700000000 + 7 * 86400 + 60, items = items }):login()
+		wow:advance(30)
+		assert.same({ 287005 }, wow.itemRequests)
+		wow:assertNoErrors()
 	end)
 
 	it("gives up on a request the server never answers", function()
