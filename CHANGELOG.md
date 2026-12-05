@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/Tuhis/scry/compare/v0.4.0...v0.5.0) (2026-12-04)
+
+
+### Features
+
+* **iteminfo:** ask the server at most once a second, and about hidden items at most once a week ([#25](https://github.com/Tuhis/scry/issues/25)) ([727010b](https://github.com/Tuhis/scry/commit/727010bdf3e6417127b9888c7e36e58980142627))
+* record what WoW: Forever's own items are and do (itemInfo section) ([#22](https://github.com/Tuhis/scry/issues/22)) ([ec07e28](https://github.com/Tuhis/scry/commit/ec07e2887a9ca25c59144137e4033d83e9704b93))
+
+
+### Bug Fixes
+
+* remove the Reload UI button from the settings page, it tainted Blizzard's Discord button ([#23](https://github.com/Tuhis/scry/issues/23)) ([15302d8](https://github.com/Tuhis/scry/commit/15302d8347cbec0a55bf17b6163a242aaa163935))
+
 ## [0.4.0](https://github.com/Tuhis/scry/compare/v0.3.1...v0.4.0) (2026-12-01)
 
 
