@@ -44,12 +44,18 @@ migrations[2] = function(db)
 				if type(itemID) == "number" and type(entry) == "table" then
 					local key = "itemInfo_" .. math.floor(itemID / 1000)
 					local s = char[key]
-					if type(s) ~= "table" then
+					-- A bucket already there (a pre-release build wrote them at v2) is
+					-- rebuilt from the old section when it is broken or in another
+					-- language: the old section holds everything.
+					if type(s) ~= "table" or type(s.items) ~= "table" or s.locale ~= old.locale then
 						s = { locale = old.locale, items = {} }
 						char[key] = s
 					end
 					s.items[itemID] = entry
 					s.updatedAt = now
+					if type(db.meta) == "table" then
+						db.meta.updatedAt = now
+					end
 				end
 			end
 		end

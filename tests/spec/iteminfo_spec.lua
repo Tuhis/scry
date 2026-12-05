@@ -526,6 +526,28 @@ describe("module: itemInfo", function()
 		assert.equals(1700000000, char.itemInfo_274.updatedAt)
 	end)
 
+	it("rebuilds a broken or other-language bucket already there when splitting", function()
+		local p = "{ name = %q, itemLevel = 1, classID = 12, subclassID = 0, bindType = 1, stats = {},"
+			.. " lines = { { left = %q } }, seenAt = %d }"
+		local saved = ([[ScryDB = { schemaVersion = 2, meta = {}, characters = { ["%s"] = {
+			itemInfo_270 = { locale = "deDE", items = { [270002] = %s }, updatedAt = 1 },
+			itemInfo_274 = { locale = "enUS", items = "x", updatedAt = 1 },
+			itemInfo = { locale = "enUS", updatedAt = 1600000000, items = { [270001] = %s, [274638] = %s } } } } }]]):format(
+			GUID,
+			p:format("B", "B", 1600000009),
+			p:format("A", "A", 1600000001),
+			p:format("P", "P", 1600000002)
+		)
+		local wow = Wow.new({ saved = saved, time = 1700000000 }):login()
+		wow:advance(1)
+		wow:assertNoErrors()
+		local char = wow.env.ScryDB.characters[GUID]
+		assert.equals("enUS", char.itemInfo_270.locale)
+		assert.is_table(char.itemInfo_270.items[270001])
+		assert.is_nil(char.itemInfo_270.items[270002])
+		assert.equals(1600000002, char.itemInfo_274.items[274638].seenAt)
+	end)
+
 	it("splits a 0.5.0 section in another language, then starts its buckets over at login", function()
 		local saved = ([[ScryDB = { schemaVersion = 2, meta = {}, characters = { ["%s"] = {
 			itemInfo = { locale = "deDE", updatedAt = 1600000000, items = {
