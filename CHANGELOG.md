@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0](https://github.com/Tuhis/scry/compare/v0.5.0...v1.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **iteminfo:** the itemInfo section is replaced by itemInfo_<N> sections.
+
+### Features
+
+* **iteminfo:** keep items in sections of 1000 IDs ([#26](https://github.com/Tuhis/scry/issues/26)) ([f71c2ee](https://github.com/Tuhis/scry/commit/f71c2eedc5aaae74dd7958d055c256ec70e308cd))
+
 ## [0.5.0](https://github.com/Tuhis/scry/compare/v0.4.0...v0.5.0) (2026-12-04)
 
 
