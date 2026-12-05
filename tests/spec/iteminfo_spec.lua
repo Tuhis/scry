@@ -494,20 +494,29 @@ describe("module: itemInfo", function()
 		wow:assertNoErrors()
 	end)
 
-	it("splits 0.5.0's single itemInfo section into buckets at login", function()
+	it("splits every character's 0.5.0 itemInfo section into buckets (schemaVersion 2 -> 3)", function()
 		local p = "{ name = %q, itemLevel = 1, classID = 12, subclassID = 0, bindType = 1, stats = {},"
 			.. " lines = { { left = %q } }, seenAt = %d }"
+		local altGUID = "Player-1234-0ABCDEF1"
 		local saved = ([[ScryDB = { schemaVersion = 2, meta = {}, characters = { ["%s"] = {
 			itemInfo = { locale = "enUS", updatedAt = 1600000000, items = {
-				[270001] = %s, [274638] = %s, [274700] = %s } } } } }]]):format(
+				[270001] = %s, [274638] = %s, [274700] = %s } } },
+			["%s"] = { itemInfo = { locale = "enUS", updatedAt = 1600000000, items = { [281234] = %s } } } } }]]):format(
 			GUID,
 			p:format("A", "A", 1600000001),
 			p:format("P", "P", 1600000002),
-			p:format("Q", "Q", 1600000003)
+			p:format("Q", "Q", 1600000003),
+			altGUID,
+			p:format("R", "R", 1600000004)
 		)
 		local wow = Wow.new({ saved = saved, time = 1700000000 }):login()
 		wow:advance(1)
 		wow:assertNoErrors()
+		assert.equals(3, wow.env.ScryDB.schemaVersion)
+		-- The alt, who is not logged in, is split too.
+		local alt = wow.env.ScryDB.characters[altGUID]
+		assert.is_nil(alt.itemInfo)
+		assert.equals(1600000004, alt.itemInfo_281.items[281234].seenAt)
 		local char = wow.env.ScryDB.characters[GUID]
 		assert.is_nil(char.itemInfo)
 		assert.equals("enUS", char.itemInfo_270.locale)
@@ -517,7 +526,7 @@ describe("module: itemInfo", function()
 		assert.equals(1700000000, char.itemInfo_274.updatedAt)
 	end)
 
-	it("splits a 0.5.0 section in another language, then starts its buckets over", function()
+	it("splits a 0.5.0 section in another language, then starts its buckets over at login", function()
 		local saved = ([[ScryDB = { schemaVersion = 2, meta = {}, characters = { ["%s"] = {
 			itemInfo = { locale = "deDE", updatedAt = 1600000000, items = {
 				[270001] = { name = "A", itemLevel = 1, classID = 12, subclassID = 0, bindType = 1, stats = {},

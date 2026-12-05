@@ -42,11 +42,11 @@ For reference, this repository's own conversion: `./dev sv` prints `ScryDB` as
 JSON (`./dev sv --file path/to/Scry.lua` for any copy of the file). The JSON
 Schema describes that JSON form.
 
-## Structure (schemaVersion 2)
+## Structure (schemaVersion 3)
 
 ```jsonc
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "meta": {
     "addonVersion": "0.1.0",
     "gameVersion": "1.60.1",   // client that last wrote the file
@@ -286,8 +286,9 @@ game client is the only source. Classic's items are not recorded.
   (122284). Each has the shape above and its own `updatedAt`, which changes only
   when that section does: a new item makes one section new, not the whole table,
   so a reader that fetches sections by `updatedAt` (the Mumisija bot, a few KB a
-  second) fetches only what changed. Scry 0.5.0 kept one section, `itemInfo`; at
-  login a character's is split into these, the entries keeping their `seenAt`.
+  second) fetches only what changed. Scry 0.5.0 (schemaVersion 2) kept one
+  section, `itemInfo`; the upgrade to schemaVersion 3 splits every character's into
+  these, the entries keeping their `seenAt`.
 - **Complete or absent.** An entry is written only once the client has the
   item's data; the section never holds a half-filled entry.
 - **Split across characters.** The section is per character like every other

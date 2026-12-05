@@ -23,7 +23,8 @@
 -- A character's items are kept in buckets of BUCKET_SIZE IDs, each a section of its
 -- own: itemInfo_274 holds items 274000-274999. Readers get a section whole whenever
 -- its updatedAt changes, and the Mumisija bot gets it at a few KB a second, so a
--- new item must not make the whole table new: only its bucket changes.
+-- new item must not make the whole table new: only its bucket changes. Scry 0.5.0's
+-- single section is split by the v2 -> v3 migration (Core/DB.lua).
 local _, ns = ...
 
 local ItemInfo = ns:NewModule("itemInfo")
@@ -523,38 +524,9 @@ local function startWalk()
 	walkStep()
 end
 
---- Scry 0.5.0 kept a character's items in one section, "itemInfo": split it into
---- buckets. Entries keep their seenAt; each bucket is new as of the move.
-local function migrate(char)
-	local old = char.itemInfo
-	if old == nil then
-		return
-	end
-	char.itemInfo = nil
-	latestByID = nil
-	if type(old) ~= "table" or type(old.items) ~= "table" or type(old.locale) ~= "string" then
-		return
-	end
-	for itemID, entry in pairs(old.items) do
-		if type(itemID) == "number" and type(entry) == "table" then
-			local key = bucketName(itemID)
-			local s = char[key]
-			if type(s) ~= "table" then
-				s = { locale = old.locale, items = {} }
-				char[key] = s
-			end
-			if s.locale == old.locale and type(s.items) == "table" then
-				s.items[itemID] = entry
-				ns.DB:Touch(s)
-			end
-		end
-	end
-end
-
 function ItemInfo:OnLogin()
 	local char = ns.DB.db.characters[ns.DB:CharKey()]
 	if type(char) == "table" then
-		migrate(char)
 		-- A character whose client language changed drops its items now, not at its
 		-- next write: it may never write when other characters already have everything.
 		local locale = GetLocale()

@@ -9,7 +9,7 @@
   "properties": {
     "schemaVersion": {
       "description": "Bumped on every breaking change to this schema.",
-      "const": 2
+      "const": 3
     },
     "meta": { "$ref": "#/$defs/meta" },
     "names": { "$ref": "#/$defs/names" },

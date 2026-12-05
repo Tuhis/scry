@@ -535,5 +535,5 @@ ScryDB = {
 			[7001] = "Improved Fireball",
 		},
 	},
-	["schemaVersion"] = 2,
+	["schemaVersion"] = 3,
 }
