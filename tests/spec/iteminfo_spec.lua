@@ -42,14 +42,33 @@ local EXPECTED_LINES = {
 	{ left = "Equip: Improves your chance to hit by 1%.", leftColor = "1eff00" },
 }
 
-local function section(wow)
-	local char = wow.env.ScryDB.characters[GUID]
-	return char and char.itemInfo
+local function bucketOf(itemID)
+	return "itemInfo_" .. math.floor(itemID / 1000)
 end
 
-local function entry(wow, itemID)
-	local s = section(wow)
+-- The section item `itemID` is kept in, for character `guid` (default GUID).
+local function section(wow, itemID, guid)
+	local char = wow.env.ScryDB.characters[guid or GUID]
+	return char and char[bucketOf(itemID)]
+end
+
+local function entry(wow, itemID, guid)
+	local s = section(wow, itemID, guid)
 	return s and s.items[itemID]
+end
+
+-- Every item of a character, from all its buckets.
+local function allItems(wow, guid)
+	local out = {}
+	local char = wow.env.ScryDB.characters[guid or GUID] or {}
+	for key, s in pairs(char) do
+		if key:match("^itemInfo_%d+$") then
+			for id, e in pairs(s.items) do
+				out[id] = e
+			end
+		end
+	end
+	return out
 end
 
 --- Answer every outstanding item request the way the server does.
@@ -83,7 +102,7 @@ describe("module: itemInfo", function()
 		wow:hoverItem(2589)
 		wow:advance(5)
 		wow:assertNoErrors()
-		assert.is_nil(section(wow))
+		assert.same({}, allItems(wow))
 		assert.same({}, wow.itemRequests)
 	end)
 
@@ -97,7 +116,7 @@ describe("module: itemInfo", function()
 		}):login()
 		wow:advance(1)
 		wow:assertNoErrors()
-		local s = section(wow)
+		local s = section(wow, 274638)
 		assert.equals("enGB", s.locale)
 		assert.same({
 			name = "Sandfury Pauldrons",
@@ -190,10 +209,10 @@ describe("module: itemInfo", function()
 		wow:advance(30) -- the walk has passed 270010
 		local requested = #wow.itemRequests
 		assert.is_true(requested >= 1 and requested <= 4, "requests in flight: " .. requested)
-		assert.is_nil(section(wow)) -- nothing written before the data arrives
+		assert.same({}, allItems(wow)) -- nothing written before the data arrives
 		serve(wow)
 		wow:advance(1) -- the tooltip is read a moment after the data arrives
-		assert.equals(requested, count(section(wow).items))
+		assert.equals(requested, count(allItems(wow)))
 		-- At most one request per second.
 		for _ = 1, 12 do
 			local before = #wow.itemRequests
@@ -204,7 +223,7 @@ describe("module: itemInfo", function()
 		end
 		wow:advance(2)
 		wow:assertNoErrors()
-		assert.equals(10, count(section(wow).items))
+		assert.equals(10, count(allItems(wow)))
 		assert.same({ left = "Forever Item 3" }, entry(wow, 270003).lines[1])
 	end)
 
@@ -292,7 +311,7 @@ describe("module: itemInfo", function()
 		}):login()
 		wow:advance(120)
 		assert.same({}, wow.itemRequests)
-		assert.is_nil(section(wow))
+		assert.same({}, allItems(wow))
 		wow:hoverItem(270002)
 		wow:advance(1)
 		assert.is_table(entry(wow, 270002))
@@ -332,7 +351,7 @@ describe("module: itemInfo", function()
 		alt.state.items[270002] = { name = "B" }
 		alt:login()
 		alt:advance(30)
-		assert.is_table(alt.env.ScryDB.characters[altGUID].itemInfo.items[270002])
+		assert.is_table(entry(alt, 270002, altGUID))
 		saved = alt:logout()
 		-- The client switches to German; the first character records everything again.
 		wow = Wow.new({ saved = saved, items = { [270001] = { name = "A" }, [270002] = { name = "B" } } })
@@ -348,7 +367,7 @@ describe("module: itemInfo", function()
 		alt:login()
 		alt:advance(30)
 		alt:assertNoErrors()
-		local mine = alt.env.ScryDB.characters[altGUID].itemInfo
+		local mine = section(alt, 270002, altGUID)
 		assert.equals("deDE", mine.locale)
 		assert.same({}, mine.items)
 	end)
@@ -391,13 +410,13 @@ describe("module: itemInfo", function()
 		alt:login()
 		alt:advance(60)
 		alt:assertNoErrors()
-		local mine = alt.env.ScryDB.characters[altGUID].itemInfo.items
+		local mine = allItems(alt, altGUID)
 		assert.is_nil(mine[270001]) -- the other character has it, unchanged
 		assert.is_table(mine[270002])
 		assert.equals(10, mine[274638].stats.ITEM_MOD_AGILITY_SHORT)
 		assert.equals(1700001025, mine[274638].seenAt) -- found by the walk; newer than the other character's
 		-- The other character's entries are left as they were.
-		local other = alt.env.ScryDB.characters[GUID].itemInfo.items
+		local other = allItems(alt, GUID)
 		assert.equals(9, other[274638].stats.ITEM_MOD_AGILITY_SHORT)
 		assert.is_table(other[270001])
 	end)
@@ -424,11 +443,6 @@ describe("module: itemInfo", function()
 				items = { [274638] = pauldrons(), [270001] = { name = "Pattern: A" } },
 			}):login()
 		end
-		local function items(w, guid)
-			local s = w.env.ScryDB.characters[guid].itemInfo
-			return s and s.items or {}
-		end
-
 		local w = main(nil, 1700000000)
 		w:advance(60)
 		local saved = w:logout()
@@ -436,19 +450,84 @@ describe("module: itemInfo", function()
 		-- has an extra line for the alt, so the alt keeps its own entry for it.
 		w = alt(saved, 1700001000)
 		w:advance(60)
-		assert.is_nil(items(w, altGUID)[274638])
-		assert.equals(1700001025, items(w, altGUID)[270001].seenAt)
+		assert.is_nil(allItems(w, altGUID)[274638])
+		assert.equals(1700001025, allItems(w, altGUID)[270001].seenAt)
 		saved = w:logout()
 		-- Later sessions of either character rewrite nothing.
 		w = main(saved, 1700002000)
 		w:advance(60)
-		assert.equals(1700000025, items(w, GUID)[270001].seenAt)
+		assert.equals(1700000025, allItems(w, GUID)[270001].seenAt)
 		saved = w:logout()
 		w = alt(saved, 1700003000)
 		w:advance(60)
 		w:assertNoErrors()
-		assert.equals(1700001025, items(w, altGUID)[270001].seenAt)
-		assert.is_nil(items(w, altGUID)[274638])
+		assert.equals(1700001025, allItems(w, altGUID)[270001].seenAt)
+		assert.is_nil(allItems(w, altGUID)[274638])
+	end)
+
+	it("keeps items in sections of 1000 IDs, and a write touches only its own", function()
+		local wow = Wow.new({ items = { [274638] = pauldrons(), [270001] = { name = "A" } } }):login()
+		wow:hoverItem(274638)
+		wow:hoverItem(270001)
+		wow:advance(1)
+		local char = wow.env.ScryDB.characters[GUID]
+		assert.is_nil(char.itemInfo)
+		assert.same(
+			{ 274638 },
+			(function()
+				local ids = {}
+				for id in pairs(char.itemInfo_274.items) do
+					ids[#ids + 1] = id
+				end
+				return ids
+			end)()
+		)
+		assert.is_table(char.itemInfo_270.items[270001])
+		local before270 = char.itemInfo_270.updatedAt
+		wow:advance(100)
+		wow.state.items[274999] = { name = "Z" }
+		wow:hoverItem(274999)
+		wow:advance(1)
+		assert.is_table(char.itemInfo_274.items[274999])
+		assert.equals(1700000101, char.itemInfo_274.updatedAt)
+		assert.equals(before270, char.itemInfo_270.updatedAt) -- untouched
+		wow:assertNoErrors()
+	end)
+
+	it("splits 0.5.0's single itemInfo section into buckets at login", function()
+		local p = "{ name = %q, itemLevel = 1, classID = 12, subclassID = 0, bindType = 1, stats = {},"
+			.. " lines = { { left = %q } }, seenAt = %d }"
+		local saved = ([[ScryDB = { schemaVersion = 2, meta = {}, characters = { ["%s"] = {
+			itemInfo = { locale = "enUS", updatedAt = 1600000000, items = {
+				[270001] = %s, [274638] = %s, [274700] = %s } } } } }]]):format(
+			GUID,
+			p:format("A", "A", 1600000001),
+			p:format("P", "P", 1600000002),
+			p:format("Q", "Q", 1600000003)
+		)
+		local wow = Wow.new({ saved = saved, time = 1700000000 }):login()
+		wow:advance(1)
+		wow:assertNoErrors()
+		local char = wow.env.ScryDB.characters[GUID]
+		assert.is_nil(char.itemInfo)
+		assert.equals("enUS", char.itemInfo_270.locale)
+		assert.equals(1600000001, char.itemInfo_270.items[270001].seenAt)
+		assert.equals(1600000002, char.itemInfo_274.items[274638].seenAt)
+		assert.equals(1600000003, char.itemInfo_274.items[274700].seenAt)
+		assert.equals(1700000000, char.itemInfo_274.updatedAt)
+	end)
+
+	it("splits a 0.5.0 section in another language, then starts its buckets over", function()
+		local saved = ([[ScryDB = { schemaVersion = 2, meta = {}, characters = { ["%s"] = {
+			itemInfo = { locale = "deDE", updatedAt = 1600000000, items = {
+				[270001] = { name = "A", itemLevel = 1, classID = 12, subclassID = 0, bindType = 1, stats = {},
+					lines = { { left = "A" } }, seenAt = 1600000001 } } } } } }]]):format(GUID)
+		local wow = Wow.new({ saved = saved }):login()
+		wow:advance(1)
+		local char = wow.env.ScryDB.characters[GUID]
+		assert.is_nil(char.itemInfo)
+		assert.equals("enUS", char.itemInfo_270.locale)
+		assert.same({}, char.itemInfo_270.items)
 	end)
 
 	it("re-reads recorded items found by the walk only when they are cached", function()
@@ -470,7 +549,7 @@ describe("module: itemInfo", function()
 		wow:reload()
 		wow:hoverItem(270002)
 		wow:advance(1)
-		assert.equals("deDE", section(wow).locale)
+		assert.equals("deDE", section(wow, 270002).locale)
 		assert.is_nil(entry(wow, 270001))
 		assert.is_table(entry(wow, 270002))
 	end)

@@ -75,6 +75,9 @@
       "description": "Per-character data: one section per addon module, each with its own updatedAt. Every section is optional.",
       "type": "object",
       "additionalProperties": false,
+      "patternProperties": {
+        "^itemInfo_[0-9]+$": { "description": "WoW: Forever's own items with IDs from N * 1000 to N * 1000 + 999, for the section itemInfo_N.", "$ref": "#/$defs/itemInfo" }
+      },
       "properties": {
         "character": { "$ref": "#/$defs/character" },
         "money": { "$ref": "#/$defs/money" },
@@ -83,7 +86,6 @@
         "skills": { "$ref": "#/$defs/skills" },
         "professions": { "$ref": "#/$defs/professions" },
         "merchants": { "$ref": "#/$defs/merchants" },
-        "itemInfo": { "$ref": "#/$defs/itemInfo" },
         "spells": { "$ref": "#/$defs/spells" },
         "legacy": { "$ref": "#/$defs/legacy" },
         "equipment": { "$ref": "#/$defs/equipment" },
@@ -212,7 +214,7 @@
       }
     },
     "itemInfo": {
-      "description": "What WoW: Forever's own items (item ID 25000 and up) are and do, as the game client knows them: items the character came across plus items looked up in the background. Game data rather than character state. Entries are added and updated, never removed.",
+      "description": "What WoW: Forever's own items (item ID 25000 and up) are and do, as the game client knows them: items the character came across plus items looked up in the background, in sections of 1000 item IDs (itemInfo_N). Game data rather than character state. Entries are added and updated, never removed.",
       "type": "object",
       "additionalProperties": false,
       "required": ["locale", "items", "updatedAt"],
