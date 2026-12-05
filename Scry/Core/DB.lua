@@ -3,7 +3,7 @@
 -- what is written here must be reflected there (./dev check enforces it).
 local _, ns = ...
 
-local SCHEMA_VERSION = 2
+local SCHEMA_VERSION = 3
 
 local DB = {}
 ns.DB = DB
@@ -26,6 +26,40 @@ migrations[1] = function(db)
 		end
 	end
 	db.characters = byGuid
+end
+
+-- v2 -> v3: a character's items (Scry 0.5.0's single "itemInfo" section) move into
+-- sections of 1000 item IDs, "itemInfo_<N>" (Modules/ItemInfo.lua). Every character
+-- is split, not only the one logging in, so no reader meets the old section.
+-- Entries keep their seenAt; each new section is new as of the move.
+migrations[2] = function(db)
+	local now = GetServerTime()
+	for _, char in pairs(db.characters or {}) do
+		local old = type(char) == "table" and char.itemInfo or nil
+		if type(char) == "table" then
+			char.itemInfo = nil
+		end
+		if type(old) == "table" and type(old.items) == "table" and type(old.locale) == "string" then
+			for itemID, entry in pairs(old.items) do
+				if type(itemID) == "number" and type(entry) == "table" then
+					local key = "itemInfo_" .. math.floor(itemID / 1000)
+					local s = char[key]
+					-- A bucket already there (a pre-release build wrote them at v2) is
+					-- rebuilt from the old section when it is broken or in another
+					-- language: the old section holds everything.
+					if type(s) ~= "table" or type(s.items) ~= "table" or s.locale ~= old.locale then
+						s = { locale = old.locale, items = {} }
+						char[key] = s
+					end
+					s.items[itemID] = entry
+					s.updatedAt = now
+					if type(db.meta) == "table" then
+						db.meta.updatedAt = now
+					end
+				end
+			end
+		end
+	end
 end
 
 -- ScryDB.names: ID -> display name, per kind of ID, for every ID the addon exports.

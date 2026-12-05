@@ -71,7 +71,7 @@ ScryDB = {
 				},
 				["updatedAt"] = 1700000000,
 			},
-			["itemInfo"] = {
+			["itemInfo_122"] = {
 				["items"] = {
 					[122284] = {
 						["bindType"] = 1,
@@ -89,6 +89,12 @@ ScryDB = {
 						},
 						["subclassID"] = -1,
 					},
+				},
+				["locale"] = "enUS",
+				["updatedAt"] = 1700000019,
+			},
+			["itemInfo_273"] = {
+				["items"] = {
 					[273883] = {
 						["bindType"] = 1,
 						["classID"] = 12,
@@ -105,6 +111,12 @@ ScryDB = {
 						},
 						["subclassID"] = 0,
 					},
+				},
+				["locale"] = "enUS",
+				["updatedAt"] = 1700000120,
+			},
+			["itemInfo_274"] = {
+				["items"] = {
 					[274638] = {
 						["bindType"] = 1,
 						["classID"] = 4,
@@ -154,7 +166,7 @@ ScryDB = {
 					},
 				},
 				["locale"] = "enUS",
-				["updatedAt"] = 1700000120,
+				["updatedAt"] = 1700000000,
 			},
 			["legacy"] = {
 				["challenges"] = {
@@ -523,5 +535,5 @@ ScryDB = {
 			[7001] = "Improved Fireball",
 		},
 	},
-	["schemaVersion"] = 2,
+	["schemaVersion"] = 3,
 }

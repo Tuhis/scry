@@ -19,6 +19,12 @@
 -- logged-in character's section only when no character on the account has the same
 -- data for it already (in the same language). Without that every character would
 -- carry its own copy of every item. Readers merge all sections, newest seenAt wins.
+--
+-- A character's items are kept in buckets of BUCKET_SIZE IDs, each a section of its
+-- own: itemInfo_274 holds items 274000-274999. Readers get a section whole whenever
+-- its updatedAt changes, and the Mumisija bot gets it at a few KB a second, so a
+-- new item must not make the whole table new: only its bucket changes. Scry 0.5.0's
+-- single section is split by the v2 -> v3 migration (Core/DB.lua).
 local _, ns = ...
 
 local ItemInfo = ns:NewModule("itemInfo")
@@ -27,6 +33,9 @@ ns.ItemInfo = ItemInfo
 local FIRST_ID = 25000 -- Classic's items end below this (highest in game data: 24xxx)
 local LAST_ID = 400000 -- end of the walk; the highest Forever item known is 287068
 ItemInfo.FIRST_ID, ItemInfo.LAST_ID = FIRST_ID, LAST_ID
+
+local BUCKET_SIZE = 1000 -- item IDs per section
+local PREFIX = "itemInfo_"
 
 local WALK_DELAY = 15 -- seconds after login before the walk starts
 local WALK_STEP = 2500 -- IDs per walk tick
@@ -85,8 +94,19 @@ local function secret(value)
 	return issecretvalue(value)
 end
 
-local function section()
-	local s = ns.DB:Section("itemInfo")
+--- The section item `itemID` is kept in, e.g. "itemInfo_274" for 274638.
+local function bucketName(itemID)
+	return PREFIX .. math.floor(itemID / BUCKET_SIZE)
+end
+ItemInfo.BucketName = bucketName
+
+local function isBucket(key)
+	return type(key) == "string" and key:match("^itemInfo_%d+$") ~= nil
+end
+ItemInfo.IsBucket = isBucket
+
+local function section(itemID)
+	local s = ns.DB:Section(bucketName(itemID))
 	local locale = GetLocale()
 	if s.locale ~= locale or type(s.items) ~= "table" then
 		-- Names and lines are in the client's language: start over when it changes.
@@ -105,12 +125,15 @@ local function latest(itemID)
 		latestByID = {}
 		local locale = GetLocale()
 		for _, char in pairs(ns.DB.db.characters) do
-			local s = type(char) == "table" and char.itemInfo
-			if type(s) == "table" and s.locale == locale and type(s.items) == "table" then
-				for id, entry in pairs(s.items) do
-					local known = latestByID[id]
-					if type(entry) == "table" and (not known or (entry.seenAt or 0) > (known.seenAt or 0)) then
-						latestByID[id] = entry
+			if type(char) == "table" then
+				for key, s in pairs(char) do
+					if isBucket(key) and type(s) == "table" and s.locale == locale and type(s.items) == "table" then
+						for id, entry in pairs(s.items) do
+							local known = latestByID[id]
+							if type(entry) == "table" and (not known or (entry.seenAt or 0) > (known.seenAt or 0)) then
+								latestByID[id] = entry
+							end
+						end
 					end
 				end
 			end
@@ -270,13 +293,13 @@ local function record(itemID)
 	-- or exactly matches this character's own entry. Without the second test, two
 	-- characters whose tooltips differ (an "Already known" line) would rewrite
 	-- their entries every session, each newer than the other's.
-	local own = ns.DB:Peek("itemInfo")
+	local own = ns.DB:Peek(bucketName(itemID))
 	own = own and own.locale == GetLocale() and type(own.items) == "table" and own.items[itemID]
 	if same(entry, latest(itemID), SKIP_COLOURS) or same(entry, own) then
 		stats.unchanged = stats.unchanged + 1
 		return true
 	end
-	local s = section()
+	local s = section(itemID)
 	entry.seenAt = GetServerTime()
 	s.items[itemID] = entry
 	latestByID[itemID] = entry
@@ -502,11 +525,19 @@ local function startWalk()
 end
 
 function ItemInfo:OnLogin()
-	-- A character whose client language changed drops its items now, not at its
-	-- next write: it may never write when other characters already have everything.
-	local saved = ns.DB:Peek("itemInfo")
-	if saved and saved.locale ~= GetLocale() then
-		section()
+	local char = ns.DB.db.characters[ns.DB:CharKey()]
+	if type(char) == "table" then
+		-- A character whose client language changed drops its items now, not at its
+		-- next write: it may never write when other characters already have everything.
+		local locale = GetLocale()
+		for key, s in pairs(char) do
+			if isBucket(key) and type(s) == "table" and (s.locale ~= locale or type(s.items) ~= "table") then
+				s.locale = locale
+				s.items = {}
+				ns.DB:Touch(s)
+				latestByID = nil
+			end
+		end
 	end
 	ns:After(WALK_DELAY, function()
 		if lookupEnabled() then
@@ -612,17 +643,23 @@ ns.SelfTest:Register("itemInfo: an equipped item's tooltip reads (any item ID)",
 end)
 
 ns.SelfTest:Register("itemInfo: recorded entries are complete", function()
-	local s = ns.DB:Peek("itemInfo")
-	if not s then
+	local char = ns.DB.db.characters[ns.DB:CharKey()]
+	if not char then
 		return -- nothing recorded yet
 	end
-	assert(s.locale == GetLocale(), "locale " .. tostring(s.locale))
-	for itemID, entry in pairs(s.items) do
-		assert(itemID >= FIRST_ID, "item " .. itemID .. " is below FIRST_ID")
-		assert(type(entry.name) == "string" and entry.name ~= "", "item " .. itemID .. ": name")
-		assert(#entry.lines > 0, "item " .. itemID .. ": no lines")
-		for i, line in ipairs(entry.lines) do
-			assert(line.left ~= "" or line.right, ("item %d line %d is empty"):format(itemID, i))
+	assert(char.itemInfo == nil, "the single itemInfo section of 0.5.0 is still there")
+	for key, s in pairs(char) do
+		if isBucket(key) then
+			assert(s.locale == GetLocale(), key .. ": locale " .. tostring(s.locale))
+			for itemID, entry in pairs(s.items) do
+				assert(itemID >= FIRST_ID, "item " .. itemID .. " is below FIRST_ID")
+				assert(bucketName(itemID) == key, "item " .. itemID .. " is in " .. key)
+				assert(type(entry.name) == "string" and entry.name ~= "", "item " .. itemID .. ": name")
+				assert(#entry.lines > 0, "item " .. itemID .. ": no lines")
+				for i, line in ipairs(entry.lines) do
+					assert(line.left ~= "" or line.right, ("item %d line %d is empty"):format(itemID, i))
+				end
+			end
 		end
 	end
 end)

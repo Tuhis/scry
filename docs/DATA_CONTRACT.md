@@ -42,11 +42,11 @@ For reference, this repository's own conversion: `./dev sv` prints `ScryDB` as
 JSON (`./dev sv --file path/to/Scry.lua` for any copy of the file). The JSON
 Schema describes that JSON form.
 
-## Structure (schemaVersion 2)
+## Structure (schemaVersion 3)
 
 ```jsonc
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "meta": {
     "addonVersion": "0.1.0",
     "gameVersion": "1.60.1",   // client that last wrote the file
@@ -117,9 +117,9 @@ Schema describes that JSON form.
         },
         "updatedAt": 1700003600
       },
-      "itemInfo": {            // WoW: Forever's own items, see "Item info" below
+      "itemInfo_274": {        // WoW: Forever's own items 274000-274999, see "Item info" below
         "locale": "enGB",      // client language of name and lines
-        "items": {             // item ID (25000 and up)
+        "items": {             // item ID (25000 and up), in this section's range
           "274638": {
             "name": "Sandfury Pauldrons",
             "quality": 3,      // Enum.ItemQuality; absent when the client reported none
@@ -185,7 +185,7 @@ Schema describes that JSON form.
 | `skills` | login, skill change | Skill levels of professions are here; skill lines under a collapsed header in the game's skill window may be missing. |
 | `professions` | **only when that profession's window is opened**, plus each newly learned recipe | A profession is absent until its window was opened once. Check `scannedAt`. `difficulty` is each recipe's colour for the character's skill at `scannedAt` (optimal = orange, medium = yellow, easy = green, trivial = grey); it goes stale as the skill rises until the window is opened again, and is absent for professions last read by an addon version without it. |
 | `merchants` | **only while a merchant window is open** | Absent until the first merchant visit with the addon. Entries are added and updated, never removed. See "Merchants" below. |
-| `itemInfo` | whenever the character comes across one of WoW: Forever's own items, and in the background (lookup) | Absent until the first such item. Spread over the account's characters: merge all of them. Entries are added and updated, never removed. See "Item info" below. |
+| `itemInfo_<N>` | whenever the character comes across one of WoW: Forever's own items with an ID from N × 1000 to N × 1000 + 999, and in the background (lookup) | One section per 1000 item IDs, absent until its first item. Spread over the account's characters: merge all of them. Entries are added and updated, never removed. See "Item info" below. |
 | `spells` | login, spellbook change | Known spells only. `rank` is absent for spells without ranks. `pet` keeps the last seen pet's spells. |
 | `legacy` | login, tree or point change; `challenges` a few seconds after login and on completion | `points.unspent`/`spent` are absent if the client did not report the point currency. Only nodes with a rank and completed challenges are listed. |
 | `equipment` | login, equipment change | Slot IDs: 1 head, 2 neck, 3 shoulder, 4 shirt, 5 chest, 6 waist, 7 legs, 8 feet, 9 wrist, 10 hands, 11-12 rings, 13-14 trinkets, 15 back, 16 main hand, 17 off hand, 18 ranged, 19 tabard. |
@@ -206,7 +206,7 @@ into text, one map per kind of ID:
 
 | Map | Names the IDs in |
 |---|---|
-| `items` | `bags.items`, `bank.items`, `equipment.slots[].itemID`, `merchants.items`, `itemInfo.items` |
+| `items` | `bags.items`, `bank.items`, `equipment.slots[].itemID`, `merchants.items`, `itemInfo_<N>.items` |
 | `spells` | `spells.player`, `spells.pet`, `professions.known[].recipes` (recipes are spells) |
 | `skills` | `skills.lines`, `professions.known` |
 | `factions` | `reputations.factions` |
@@ -257,7 +257,7 @@ character because what a character can reach (faction, reputation) differs.
 
 ### Item info
 
-`itemInfo` describes **WoW: Forever's own items**: the gear, quest items, recipes
+The `itemInfo_<N>` sections describe **WoW: Forever's own items**: the gear, quest items, recipes
 and so on that Forever added. Battle.net's game data API has Classic's items
 (namespaces `static-classic1x` and `static-forever`) but not Forever's new ones,
 and the game hides new items from its data files until they are revealed, so the
@@ -280,21 +280,31 @@ game client is the only source. Classic's items are not recorded.
   most 1 request a second and 4 unanswered at a time, never in combat. An item
   the server gives no data for (hidden until revealed) is not asked for again
   for a week; coming across it still records it.
+- **Sections of 1000 IDs.** A character's items are kept in sections named
+  `itemInfo_<N>`, N being the item ID divided by 1000 and rounded down:
+  `itemInfo_274` holds items 274000 to 274999, `itemInfo_122` the WoW Token
+  (122284). Each has the shape above and its own `updatedAt`, which changes only
+  when that section does: a new item makes one section new, not the whole table,
+  so a reader that fetches sections by `updatedAt` (the Mumisija bot, a few KB a
+  second) fetches only what changed. Scry 0.5.0 (schemaVersion 2) kept one
+  section, `itemInfo`; the upgrade to schemaVersion 3 splits every character's into
+  these, the entries keeping their `seenAt`.
 - **Complete or absent.** An entry is written only once the client has the
   item's data; the section never holds a half-filled entry.
 - **Split across characters.** The section is per character like every other
   one, but an item is written to the logged-in character's section only when
   no character on the account already has the same data for it in the same
   language (line colours are not compared: they depend on the character), and
-  the character's own entry is not already the same. To get the full table, **merge the `itemInfo` sections of all
-  characters and keep, per item, the entry with the newest `seenAt`**. Entries
+  the character's own entry is not already the same. To get the full table, **merge the `itemInfo_<N>` sections of
+  all characters and keep, per item, the entry with the newest `seenAt`**. Entries
   are added and updated, never removed: when an item changes (a hotfix), the
   character that sees the change writes the new entry with a newer `seenAt`,
   and the old one stays where it was.
 - `seenAt` is when the entry was written: first recorded, or found changed.
   Seeing an unchanged item again does not touch it.
 - `name` and `lines` are in the client's language (`locale`). A character
-  whose client language changes drops its `items` and collects them again.
+  whose client language changes drops the `items` of each of its sections at
+  login, and collects them again.
 - `stats` holds C_Item.GetItemStats as is: locale-independent tokens such as
   `ITEM_MOD_STAMINA_SHORT`, `ITEM_MOD_AGILITY_SHORT`, `RESISTANCE0_NAME` (armor),
   `ITEM_MOD_DAMAGE_PER_SECOND_SHORT` (a weapon's damage per second, not a whole
