@@ -19,18 +19,7 @@ local function section()
 	return s
 end
 
---- NPC ID of a creature GUID ("Creature-0-<server>-<instance>-<zone>-<npcID>-<spawn>"),
---- nil for anything else (players, game objects, no unit).
-local function npcIDOf(guid)
-	if type(guid) ~= "string" then
-		return nil
-	end
-	local unitType, _, _, _, _, npcID = strsplit("-", guid)
-	if unitType ~= "Creature" and unitType ~= "Vehicle" then
-		return nil
-	end
-	return tonumber(npcID)
-end
+local npcIDOf = ns.NpcID
 
 local FACTIONS = { Alliance = true, Horde = true }
 

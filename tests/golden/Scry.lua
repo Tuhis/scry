@@ -338,6 +338,52 @@ ScryDB = {
 				["specID"] = 63,
 				["updatedAt"] = 1700000000,
 			},
+			["trainers"] = {
+				["npcs"] = {
+					[1346] = {
+						["complete"] = true,
+						["faction"] = "Alliance",
+						["map"] = 1453,
+						["seenAt"] = 1700000130,
+						["type"] = "tradeskills",
+					},
+				},
+				["spells"] = {
+					[2386] = {
+						["cost"] = 50,
+						["npcs"] = {
+							1346, -- [1]
+						},
+						["skill"] = 30,
+						["skillLine"] = 197,
+					},
+					[3911] = {
+						["cost"] = 500,
+						["level"] = 10,
+						["npcs"] = {
+							1346, -- [1]
+						},
+						["skill"] = 50,
+					},
+					[3915] = {
+						["cost"] = 10,
+						["npcs"] = {
+							1346, -- [1]
+						},
+						["skill"] = 1,
+						["skillLine"] = 197,
+					},
+					[8776] = {
+						["cost"] = 270,
+						["npcs"] = {
+							1346, -- [1]
+						},
+						["skill"] = 75,
+						["skillLine"] = 197,
+					},
+				},
+				["updatedAt"] = 1700000130,
+			},
 		},
 		["Player-1234-0ABCDEF1"] = {
 			["bags"] = {
@@ -503,6 +549,7 @@ ScryDB = {
 		},
 		["npcs"] = {
 			[1250] = "Tharynn Bouden",
+			[1346] = "Georgio Bolero",
 			[3002] = "Kiknikle",
 		},
 		["quests"] = {
@@ -525,7 +572,11 @@ ScryDB = {
 			[143] = "Fireball",
 			[2329] = "Recipe 2329",
 			[2330] = "Recipe 2330",
+			[2386] = "Linen Robe",
+			[3911] = "Journeyman Tailoring",
+			[3915] = "Brown Linen Shirt",
 			[6603] = "Auto Attack",
+			[8776] = "Linen Belt",
 			[11103] = "Impact",
 			[17253] = "Bite",
 		},

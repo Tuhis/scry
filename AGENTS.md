@@ -192,7 +192,7 @@ it violates Blizzard's terms and risks the account.
 Scry/                     the addon; exactly what ships and what gets deployed
   Scry.toc                load order, interface version, SavedVariables
   BuildInfo.lua           build id (overwritten in deployed copies)
-  Core/Init.lua           ns.safecall, ns:On(event, fn), ns:After, ns:NewModule
+  Core/Init.lua           ns.safecall, ns:On(event, fn), ns:After, ns:NewModule, ns.NpcID(guid)
   Core/Log.lua            ns.Log -> ScryDevDB (dev log, errors; not part of the contract)
   Core/DB.lua             ns.DB -> ScryDB (the contract), schema version, migrations
   Core/SelfTest.lua       in-game selftests
@@ -205,7 +205,8 @@ Scry/                     the addon; exactly what ships and what gets deployed
   Core/Traits.lua         ns.TraitNodes: trait tree reader (talents, Legacy trees)
   Modules/Character.lua   reference data module: copy its structure
   Modules/*.lua           one module per ScryDB section (money, bags, bank, skills, professions, merchants, itemInfo,
-                          spells, legacy, equipment, talents, reputations, currencies, quests, pvp, played)
+                          trainers, spells, legacy, equipment, talents, reputations, currencies, quests, pvp,
+                          played)
 installer/Install-Scry.ps1 player installer/updater (Windows PowerShell 5.1), shipped in every release
 schema/ScryDB.schema.json the contract, machine readable
 docs/DATA_CONTRACT.md     the contract, for humans and external app authors

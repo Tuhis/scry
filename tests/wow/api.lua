@@ -204,12 +204,18 @@ return function(wow, env)
 		return state.realm.normalized
 	end
 
-	-- Units ("player", and "npc" while the merchant window is open) ---------------
+	-- Units ("player", and "npc" while the merchant or trainer window is open) ----
 	local function player(unit)
 		return unit == "player" and state.player or nil
 	end
 	local function npc(unit)
-		return unit == "npc" and state.merchant.open and state.merchant.npc or nil
+		if unit ~= "npc" then
+			return nil
+		end
+		if state.merchant.open then
+			return state.merchant.npc
+		end
+		return state.trainer.open and state.trainer.npc or nil
 	end
 	env.UnitName = function(unit)
 		local p = player(unit) or npc(unit)
@@ -300,6 +306,7 @@ return function(wow, env)
 		BankType = { Character = 0, Guild = 1, Account = 2 },
 		SpellBookSpellBank = { Player = 0, Pet = 1 },
 		TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 },
+		TrainerType = { General = 0, TalentsObsolete = 1, Tradeskills = 2, Pet = 3 },
 		SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
 		TooltipDataType = { Item = 0, Spell = 1, Unit = 2 },
 		TooltipDataLineType = {
@@ -497,6 +504,78 @@ return function(wow, env)
 	env.GetLootRollItemLink = function(rollID)
 		return state.lootRolls[rollID]
 	end
+	-- Trainer window: state.trainer (see default_state). As in the client, the
+	-- service list holds only the services whose type (available / unavailable /
+	-- used) passes the window's filters, and a filter change rebuilds it at once and
+	-- fires TRAINER_UPDATE (a SynchronousEvent). UNCERTAIN in game: that the list
+	-- refills synchronously; a selftest checks it.
+	local function trainerServices()
+		local t, list = state.trainer, {}
+		if t.open then
+			for _, service in ipairs(t.services) do
+				if t.filters[service.type] then
+					list[#list + 1] = service
+				end
+			end
+		end
+		return list
+	end
+	local function trainerService(index)
+		return trainerServices()[index]
+	end
+	env.GetNumTrainerServices = function()
+		return #trainerServices()
+	end
+	-- name, serviceType, texture, reqLevel, serviceSubText, category (Blizzard_TrainerUI.lua)
+	env.GetTrainerServiceInfo = function(index)
+		local service = trainerService(index)
+		if service then
+			return service.name, service.type, 136243, service.level or 0, service.subText or "", service.category
+		end
+	end
+	-- moneyCost (training points at a pet trainer), isProfession
+	env.GetTrainerServiceCost = function(index)
+		local service = trainerService(index)
+		if service then
+			return service.cost or 0, service.isProfession or false
+		end
+	end
+	-- skill name (localized), rank, whether the player meets it; nothing without a skill requirement
+	env.GetTrainerServiceSkillReq = function(index)
+		local service = trainerService(index)
+		if service and service.skillName then
+			return service.skillName, service.skill, service.hasSkill or false
+		end
+	end
+	env.GetTrainerServiceTypeFilter = function(filter)
+		return state.trainer.filters[filter] and true or false
+	end
+	env.SetTrainerServiceTypeFilter = function(filter, enable)
+		state.trainer.filters[filter] = enable and true or false
+		wow.trainerFilterChanges = (wow.trainerFilterChanges or 0) + 1
+		wow:fire("TRAINER_UPDATE")
+	end
+	env.C_Trainer = wow:namespace("C_Trainer", {
+		GetTrainerType = function()
+			return state.trainer.type
+		end,
+	})
+	-- The service's tooltip data. ASSUMED (not verified in game): a Spell tooltip
+	-- whose id is the spell taught. service.spellID = nil gives a non-spell tooltip.
+	env.C_TooltipInfo.GetTrainerService = function(index)
+		local service = trainerService(index)
+		if service then
+			if not service.spellID then
+				return { type = env.Enum.TooltipDataType.Item, id = 0, lines = {} }
+			end
+			return {
+				type = env.Enum.TooltipDataType.Spell,
+				id = service.spellID,
+				lines = { { leftText = service.name, type = 0 } },
+			}
+		end
+	end
+
 	-- Merchant window: state.merchant (see default_state). The list reads as empty
 	-- while no merchant is open.
 	local function merchantItem(index)
