@@ -67,6 +67,20 @@ function ns:Debounce(key, seconds, fn)
 	end)
 end
 
+-- Units ----------------------------------------------------------------------
+--- NPC ID of a creature GUID ("Creature-0-<server>-<instance>-<zone>-<npcID>-<spawn>"),
+--- nil for anything else (players, game objects, no unit).
+function ns.NpcID(guid)
+	if type(guid) ~= "string" then
+		return nil
+	end
+	local unitType, _, _, _, _, npcID = strsplit("-", guid)
+	if unitType ~= "Creature" and unitType ~= "Vehicle" then
+		return nil
+	end
+	return tonumber(npcID)
+end
+
 -- Modules --------------------------------------------------------------------
 --- Register a data module. `name` is also the key of the module's section in ScryDB.
 --- Optional callbacks: module:OnLogin() - player data is available, DB is ready.

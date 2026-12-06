@@ -82,6 +82,11 @@ local function scenario()
 	wow:fire("MERCHANT_CLOSED")
 	wow.state.merchant.open = false
 	wow.state.player.zone = 1453
+	-- A Tailoring trainer whose window hides "used" services: all four are read.
+	wow.state.trainer.open = true
+	wow:fire("TRAINER_SHOW")
+	wow:fire("TRAINER_CLOSED")
+	wow.state.trainer.open = false
 	wow:advance(10)
 	local saved = wow:logout()
 

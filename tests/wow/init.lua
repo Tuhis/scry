@@ -114,7 +114,7 @@ local function default_state()
 			professionID = 171,
 			name = "Alchemy",
 			recipes = { [2330] = true, [2332] = false, [2329] = true },
-			recipeProfession = { [2330] = 171, [2332] = 171, [2329] = 171 },
+			recipeProfession = { [2330] = 171, [2332] = 171, [2329] = 171, [2386] = 197, [3915] = 197, [8776] = 197 },
 			recipeAbility = { [2330] = 15201, [2332] = 15203, [2329] = 15200 },
 			recipeDifficulty = { [2330] = 2, [2332] = 0, [2329] = 3 },
 		},
@@ -179,6 +179,59 @@ local function default_state()
 			{ currencyID = 3485, name = "Renown", quantity = 12 },
 		},
 		quests = { 783, 7, 54 }, -- completed quest IDs
+		-- The trainer window. open = TRAINER_SHOW was fired by the test; npc is the
+		-- "npc" unit while it is open; type is Enum.TrainerType (2 = Tradeskills);
+		-- filters = the window's service type filters (Blizzard's default hides
+		-- nothing; this one hides "used" to exercise the filter flip). services, in
+		-- list order: spellID (nil: its tooltip is not a spell's), name, type
+		-- ("available" / "unavailable" / "used"), level (required character level),
+		-- skillName + skill (required skill and rank), hasSkill, cost (copper; training
+		-- points at a pet trainer).
+		trainer = {
+			open = false,
+			npc = { guid = "Creature-0-1234-0-1-1346-00002B3C4D", name = "Georgio Bolero", faction = "Alliance" },
+			type = 2,
+			filters = { available = true, unavailable = true, used = false },
+			services = {
+				{
+					spellID = 3911,
+					name = "Journeyman Tailoring",
+					type = "available",
+					level = 10,
+					skillName = "Tailoring",
+					skill = 50,
+					hasSkill = true,
+					cost = 500,
+				},
+				{
+					spellID = 2386,
+					name = "Linen Robe",
+					type = "used",
+					skillName = "Tailoring",
+					skill = 30,
+					hasSkill = true,
+					cost = 50,
+				},
+				{
+					spellID = 3915,
+					name = "Brown Linen Shirt",
+					type = "available",
+					skillName = "Tailoring",
+					skill = 1,
+					hasSkill = true,
+					cost = 10,
+				},
+				{
+					spellID = 8776,
+					name = "Linen Belt",
+					type = "unavailable",
+					skillName = "Tailoring",
+					skill = 75,
+					hasSkill = false,
+					cost = 270,
+				},
+			},
+		},
 		-- The merchant window. open = MERCHANT_SHOW was fired by the test; npc is the
 		-- "npc" unit while it is open (faction nil: UnitFactionGroup returns nothing).
 		-- items, in list order: id, price (copper for `stack` units), stack,

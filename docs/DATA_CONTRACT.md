@@ -117,6 +117,17 @@ Schema describes that JSON form.
         },
         "updatedAt": 1700003600
       },
+      "trainers": {            // what trainers teach, see "Trainers" below
+        "npcs": {              // trainer NPC ID
+          "1346": { "faction": "Alliance", "map": 1453, "type": "tradeskills", "complete": true, "seenAt": 1700003600 }
+        },
+        "spells": {            // spell ID taught: one entry however many trainers teach it
+          "3915": { "cost": 10, "skill": 1, "skillLine": 197, "npcs": [1346] },        // a recipe
+          "3911": { "cost": 500, "level": 10, "skill": 50, "npcs": [1346] },           // a rank-up (Journeyman)
+          "24440": { "trainingPoints": 7, "level": 8, "npcs": [3688] }                 // a pet trainer's skill
+        },
+        "updatedAt": 1700003600
+      },
       "itemInfo_274": {        // WoW: Forever's own items 274000-274999, see "Item info" below
         "locale": "enGB",      // client language of name and lines
         "items": {             // item ID (25000 and up), in this section's range
@@ -254,6 +265,43 @@ character because what a character can reach (faction, reputation) differs.
 - Nothing is ever removed: an item a merchant stopped selling keeps its entry.
   The merchant window may filter its list (by class, for gear); items hidden
   by the filter are not seen.
+
+### Trainers
+
+`trainers` collects what the trainers this character has talked to teach:
+profession recipes and rank-ups (Journeyman, Expert, ...), class spells (each
+rank is its own spell ID) and pet skills. Like `merchants`, it is game data kept
+per character, read only while a trainer window is open.
+
+- `spells` has one entry per spell ID taught. The spell ID is the recipe ID of
+  `professions.known[].recipes`; join it to Battle.net through
+  `names.skillLineAbilities` where that has it.
+- `cost` is copper as the trainer window shows it (0 = free). When trainers or
+  visits show different costs, the highest is kept, since a reputation discount
+  lowers what one character sees (merchants discount; whether trainers do is
+  not verified). Pet trainers charge training points: `trainingPoints` instead
+  of `cost`.
+- `level` is the required character level (pet level at a pet trainer), absent
+  when 1. `skill` is the required rank in the profession, absent when none.
+  `skillLine` is the profession of a recipe, as `professions.known` keys it
+  (e.g. 197 Tailoring); it is absent for what the client does not report as a
+  recipe, such as rank-ups and class spells. Required abilities (a previous
+  rank, a talent) are not recorded.
+- `npcs` lists the trainers seen teaching it, ascending; each is a key of
+  `trainers.npcs`. `npcs[].type` is the trainer kind (`general` for class
+  trainers, `tradeskills`, `pet`). `faction`, `map` and `seenAt` are as in
+  `merchants`.
+- **Every service, whatever the window's filters.** The trainer window lists only
+  the services its Available / Unavailable / Used filters let through. Scry turns
+  all three on while it reads and puts the player's choice back straight after,
+  so the list includes recipes the character cannot learn yet and ones it already
+  knows. `npcs[].complete` is `false` when a filter would not turn on, and the
+  read may then be missing services.
+- Nothing is ever removed: a spell a trainer stopped teaching keeps its entry.
+- Size estimate (not measured in game): about 80 bytes per spell in the file
+  plus its name. A character with two professions that has visited its own class
+  trainer has a few hundred spells (~30 KB); every profession and class trainer
+  of a faction is at most ~2000 (~160 KB).
 
 ### Item info
 

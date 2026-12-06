@@ -53,18 +53,18 @@
       "properties": {
         "locale": { "description": "Client language of the names, e.g. \"enUS\". All names are dropped and collected again when it changes.", "type": "string" },
         "items": { "description": "Item ID -> item name (bags, bank, equipment, merchants).", "$ref": "#/$defs/nameMap" },
-        "spells": { "description": "Spell ID -> spell name (spellbook spells and profession recipes).", "$ref": "#/$defs/nameMap" },
+        "spells": { "description": "Spell ID -> spell name (spellbook spells, profession recipes, what trainers teach).", "$ref": "#/$defs/nameMap" },
         "skills": { "description": "Skill line ID -> name (skills, professions).", "$ref": "#/$defs/nameMap" },
         "factions": { "description": "Faction ID -> name (reputations).", "$ref": "#/$defs/nameMap" },
         "currencies": { "description": "Currency ID -> name.", "$ref": "#/$defs/nameMap" },
         "achievements": { "description": "Achievement ID -> name (Legacy Challenges).", "$ref": "#/$defs/nameMap" },
         "traitNodes": { "description": "Trait node ID -> name (talents and Legacy trees).", "$ref": "#/$defs/nameMap" },
-        "maps": { "description": "UI map ID -> zone name (character.zone, merchants.npcs[].map).", "$ref": "#/$defs/nameMap" },
+        "maps": { "description": "UI map ID -> zone name (character.zone, merchants.npcs[].map, trainers.npcs[].map).", "$ref": "#/$defs/nameMap" },
         "specs": { "description": "Specialization ID -> name (talents.specID).", "$ref": "#/$defs/nameMap" },
         "quests": { "description": "Quest ID -> title (quests.completed).", "$ref": "#/$defs/nameMap" },
-        "npcs": { "description": "NPC ID -> name (merchants.npcs, merchants.items[].npcs).", "$ref": "#/$defs/nameMap" },
+        "npcs": { "description": "NPC ID -> name (merchants.npcs, merchants.items[].npcs, trainers.npcs, trainers.spells[].npcs).", "$ref": "#/$defs/nameMap" },
         "skillLineAbilities": {
-          "description": "Recipe spell ID (professions.known[].recipes) -> skill line ability ID, the ID Battle.net's game data API uses for the recipe (/data/wow/recipe/{id}). Not text: static game data, kept when the locale changes. Filled while a profession window is open, so an ID can be missing.",
+          "description": "Recipe spell ID (professions.known[].recipes, trainers.spells) -> skill line ability ID, the ID Battle.net's game data API uses for the recipe (/data/wow/recipe/{id}). Not text: static game data, kept when the locale changes. Filled while a profession or trainer window is open, so an ID can be missing.",
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/idKeys" },
           "additionalProperties": { "type": "integer", "minimum": 1 }
@@ -86,6 +86,7 @@
         "skills": { "$ref": "#/$defs/skills" },
         "professions": { "$ref": "#/$defs/professions" },
         "merchants": { "$ref": "#/$defs/merchants" },
+        "trainers": { "$ref": "#/$defs/trainers" },
         "spells": { "$ref": "#/$defs/spells" },
         "legacy": { "$ref": "#/$defs/legacy" },
         "equipment": { "$ref": "#/$defs/equipment" },
@@ -301,6 +302,50 @@
               "stack": { "description": "Units bought for `price`.", "type": "integer", "minimum": 1 },
               "npcs": { "description": "IDs of the merchants seen selling it (keys of npcs), ascending.", "type": "array", "minItems": 1, "items": { "type": "integer" } },
               "limited": { "description": "true: some merchant had it in limited supply on some visit. Absent otherwise.", "const": true }
+            }
+          }
+        },
+        "updatedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "trainers": {
+      "description": "What trainers teach (profession recipes and rank-ups, class spells, pet skills), as seen by this character. Recorded only while a trainer window is open; grows with every trainer visited (entries are added and updated, never removed).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["npcs", "spells", "updatedAt"],
+      "properties": {
+        "npcs": {
+          "description": "Trainer NPC ID -> where and when this character last saw it.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/idKeys" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["faction", "complete", "seenAt"],
+            "properties": {
+              "faction": { "description": "The trainer's faction: Neutral when the client reports none.", "enum": ["Alliance", "Horde", "Neutral"] },
+              "map": { "description": "UI map ID of the zone the character was in. Absent where the client has no map.", "type": "integer" },
+              "type": { "description": "Enum.TrainerType of the trainer: general (class trainers), tradeskills (profession trainers), pet. Absent for any other value.", "enum": ["general", "tradeskills", "pet"] },
+              "complete": { "description": "true: the last read saw every service (all of the window's Available/Unavailable/Used filters were on while reading). false: some services may be missing.", "type": "boolean" },
+              "seenAt": { "description": "Last time this trainer's window was read.", "$ref": "#/$defs/timestamp" }
+            }
+          }
+        },
+        "spells": {
+          "description": "Spell ID taught -> its requirements and cost. One entry per spell, however many trainers teach it.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/idKeys" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["npcs"],
+            "properties": {
+              "cost": { "description": "Copper, as the trainer window shows it (0 = free). When trainers or visits differ, the highest seen (a reputation discount lowers what one character sees). Absent at pet trainers.", "type": "integer", "minimum": 0 },
+              "trainingPoints": { "description": "Pet training points, at a pet trainer (instead of cost).", "type": "integer", "minimum": 0 },
+              "level": { "description": "Required character level (pet level at a pet trainer). Absent when 1 or none.", "type": "integer", "minimum": 2 },
+              "skill": { "description": "Required skill rank in the profession (skillLine when known). Absent when none.", "type": "integer", "minimum": 1 },
+              "skillLine": { "description": "Profession (skill line) ID of a recipe, as professions.known keys it. Absent for anything the client does not report as a recipe (rank-ups, class spells).", "type": "integer", "minimum": 1 },
+              "npcs": { "description": "IDs of the trainers seen teaching it (keys of npcs), ascending.", "type": "array", "minItems": 1, "items": { "type": "integer" } }
             }
           }
         },
