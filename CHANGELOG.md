@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/Tuhis/scry/compare/v1.0.0...v1.1.0) (2026-12-06)
+
+
+### Features
+
+* record what trainers teach (trainers section) ([#28](https://github.com/Tuhis/scry/issues/28)) ([a9d346a](https://github.com/Tuhis/scry/commit/a9d346a649f7bad48b10048a095d9ab5db0c2cd5))
+
 ## [1.0.0](https://github.com/Tuhis/scry/compare/v0.5.0...v1.0.0) (2026-12-05)
 
 
