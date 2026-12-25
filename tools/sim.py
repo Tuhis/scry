@@ -19,6 +19,11 @@ proc = subprocess.run(
     cwd="/wowless", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
 )
 
+if os.path.exists(OUT):
+    print(f"FAIL  the simulator wrote no log (exit code {proc.returncode})")
+    print(proc.stdout[-3000:])
+    sys.exit(1)
+
 blocks, current = [], None
 loaded_files, done_loading, chat = 0, False, []
 with open(OUT, errors="replace") as f:
