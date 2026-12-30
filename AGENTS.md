@@ -64,6 +64,50 @@ whenever a real game session teaches you something; cite the evidence.
   reports the year as years since 2000); the three Legacy trees are trait
   trees readable at login without opening the Legacy window; IDs are in
   `Constants.LegacyConsts`. Blizzard's code: `Blizzard_LegacySystem`.
+- **Combat logging survives `/reload`** (seen in game, 2026-11-27). After
+  `LoggingCombat(true)` at login, `C_ChatInfo.IsLoggingCombat()` was still
+  true at `PLAYER_LOGIN` after a `/reload` (Scry logged "combat log already
+  on"). A full client restart starts with it off.
+- **Install location in the registry** (seen on a player's machine,
+  2026-11-28). `HKLM\SOFTWARE\WOW6432Node\Blizzard Entertainment\World of
+  Warcraft` `InstallPath` was `C:\Program Files (x86)\World of Warcraft\_forever_\`:
+  a flavor folder, not the WoW base. There was no other WoW value under
+  `Blizzard Entertainment`. The player installer relies on this (see
+  `docs/INSTALLER.md`).
+- **Merchant window** (seen in game, 2026-12-01, Edna Mullby, NPC 1286,
+  Stormwind trade goods, level 36 human mage). `UnitGUID("npc")` is a
+  `Creature-...-1286-...` GUID while the window is open and
+  `UnitFactionGroup("npc")` returned `"Alliance", "Alliance"`. What a neutral
+  merchant returns is still unverified. `C_MerchantFrame.GetItemInfo` gave
+  `numAvailable = -1` for unlimited items, `hasExtendedCost = false`,
+  `currencyID = nil` and `stackCount = 5` for 5-packs (Empty Vial: 18c for 5),
+  for all 37 rows. The list includes Forever-only items (Apprentice's Herb
+  Pouch 277113, ...).
+- **Merchants give reputation discounts** (same visit). Coarse Thread showed
+  9c against its 10c base price (the human checked it), and the other rows are
+  10% below their Classic base prices too (Fine Thread 90c, Black Dye 900c,
+  Strong Flux 1800c; those base prices are from memory). The character's
+  standing with Stormwind was not recorded. A character at that standing never
+  sees the base price.
+- **Settings page buttons taint Blizzard's** (seen in game, 2026-12-05).
+  With a `CreateSettingsButtonInitializer` "Reload UI" button on Scry's
+  Options page, searching the options for "UI" or hovering the Discord
+  sign-in button (Options > Social) showed "Scry has been blocked from an
+  action only available to the Blizzard UI", and the report logged
+  `ADDON_ACTION_FORBIDDEN: IsUserOAuthed()` 3 times. Cause, from Blizzard's source:
+  the settings list pools button frames across pages, and the Discord
+  button calls the restricted `C_Discord.IsUserOAuthed()` from a frame
+  Scry's button tainted. Keep addon settings pages free of button controls.
+- **Items the client knows** (seen in game, 2026-12-05, Scry's item walk with
+  `C_Item.GetItemInfoInstant` over IDs 25000-400000): 13269 items, lowest
+  33154, highest 291874. Almost all are 190000-289999 (Forever's own); a few
+  dozen are scattered from 30000 to 189999. `C_Item.GetItemInfo` returned
+  equipLoc `INVTYPE_NON_EQUIP_IGNORE` (never `""`) for every item that is not
+  worn, and classID/subclassID `-1` with quality 8 for the WoW Token
+  (122270, 122284). The server answered `ITEM_DATA_LOAD_RESULT` with
+  success = false for 75 IDs in the first ~6 minutes of requests, nearly all
+  in 202000-209999 (hidden, unreleased items; 34109 and 47196 too). The next
+  session did not ask for them again (their saved timestamps did not change).
 
 ## Working with the human
 
@@ -82,7 +126,7 @@ needs Python 3 and Docker; tools run in a pinned container.
 
 | Command | What it does | Time |
 |---|---|---|
-| `./dev check` | Auto-format, lint incl. "does this WoW API exist", event names, tests, data contract, typecheck | ~6s |
+| `./dev check` | Auto-format, lint incl. "does this WoW API exist", event names, tests, data contract, typecheck, installer lint + tests | ~15s |
 | `./dev test [busted args]` | Tests only, e.g. `./dev test tests/spec/core_spec.lua`, `./dev test --filter=level` | ~1s |
 | `./dev api <regex>` | Search the WoW API reference: `fn`, `event`, `enum`, `struct`, `method`, `alias` lines with signatures | ~1s |
 | `./dev api --source <regex>` | Search Blizzard's own UI source for usage examples | ~1s |
@@ -148,24 +192,31 @@ it violates Blizzard's terms and risks the account.
 Scry/                     the addon; exactly what ships and what gets deployed
   Scry.toc                load order, interface version, SavedVariables
   BuildInfo.lua           build id (overwritten in deployed copies)
-  Core/Init.lua           ns.safecall, ns:On(event, fn), ns:After, ns:NewModule
+  Core/Init.lua           ns.safecall, ns:On(event, fn), ns:After, ns:NewModule, ns.NpcID(guid)
   Core/Log.lua            ns.Log -> ScryDevDB (dev log, errors; not part of the contract)
   Core/DB.lua             ns.DB -> ScryDB (the contract), schema version, migrations
   Core/SelfTest.lua       in-game selftests
-  Core/Slash.lua          /scry status | selftest | dev on|off | rl | shot
+  Core/Slash.lua          /scry (settings page) | status | selftest | dev on|off | rl | shot | help
+  Core/Config.lua         ns.Config -> ScrySettings (user settings, not the contract), Options > AddOns page
+                          (ScryCache: the addon's own bookkeeping, e.g. items the server had no data for; not the contract)
+  Core/CombatLog.lua      turns on the combat log at login (setting combatLogAtLogin)
   Core/DB.lua also holds ScryDB.names (ID -> display name): call ns.DB:Name(kind, id, text) for every exported ID
   Core/Items.lua          ns.Items: container scan -> itemID counts + vendor value (bags, bank)
   Core/Traits.lua         ns.TraitNodes: trait tree reader (talents, Legacy trees)
   Modules/Character.lua   reference data module: copy its structure
-  Modules/*.lua           one module per ScryDB section (money, bags, bank, skills, professions,
-                          spells, legacy, equipment, talents, reputations, currencies, quests, pvp, played)
+  Modules/*.lua           one module per ScryDB section (money, bags, bank, skills, professions, merchants, itemInfo,
+                          trainers, spells, legacy, equipment, talents, reputations, currencies, quests, pvp,
+                          played)
+installer/Install-Scry.ps1 player installer/updater (Windows PowerShell 5.1), shipped in every release
 schema/ScryDB.schema.json the contract, machine readable
 docs/DATA_CONTRACT.md     the contract, for humans and external app authors
 docs/PROFILE_DESIGN.md    profile sections not built yet / not yet confirmed in game
+docs/INSTALLER.md         how the installer finds the game and swaps the addon; what is verified
 docs/DEV_ENVIRONMENT.md   machine setup
 tests/wow/                simulated client: init.lua (engine), api.lua (API stubs), serialize.lua
 tests/spec/*_spec.lua     busted specs; contract_spec.lua produces the golden file
 tests/golden/Scry.lua     exact SavedVariables output of the canonical scenario
+tests/installer/          Pester tests for the installer (mocked registry, processes, GitHub)
 tools/dev.py             host CLI      tools/tasks.py  in-container tasks
 tools/docker/             pinned toolchain + API reference (Dockerfile, gen_api.lua), simulator (sim.Dockerfile)
 ```
@@ -213,6 +264,15 @@ tools/docker/             pinned toolchain + API reference (Dockerfile, gen_api.
    out in your summary - external apps must be updated.
 5. Shape rules that keep the Lua-to-JSON mapping unambiguous are in
    `docs/DATA_CONTRACT.md` ("Shape rules").
+
+## The player installer
+
+`installer/Install-Scry.ps1` must keep running on **Windows PowerShell 5.1**
+and through `irm | iex`; `docs/INSTALLER.md` ("Constraints") has the rules and
+`./dev check` enforces them (PSScriptAnalyzer with a 5.1 profile, Pester).
+Keep anything Windows- or network-specific behind a small function the tests
+can mock. The release asset names (`Scry-X.Y.Z.zip`, `SHA256SUMS`,
+`Install-Scry.ps1`) are part of its contract with `release.yml`.
 
 ## Commits and pull requests
 

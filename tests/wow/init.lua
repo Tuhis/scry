@@ -67,6 +67,11 @@ local function default_state()
 			hardcore = false,
 			experiencePreset = 1, -- Enum.ForeverExperiencePreset
 		},
+		inCombat = false, -- InCombatLockdown
+		secretValues = {}, -- issecretvalue: values that are secret right now
+		loot = {}, -- the open loot window: item links, false for coins
+		lootRolls = {}, -- rollID -> item link
+		combatLog = { enabled = false, advanced = false }, -- LoggingCombat / C_ChatInfo.IsLoggingCombat
 		money = 1234567, -- copper
 		items = { -- item database: sellPrice in copper; cached = false until requested
 			[6948] = { name = "Hearthstone", sellPrice = 0 },
@@ -74,6 +79,9 @@ local function default_state()
 			[2318] = { name = "Light Leather", sellPrice = 15 },
 			[10504] = { name = "Green Lens", sellPrice = 6000 },
 			[2092] = { name = "Worn Dagger", sellPrice = 7 },
+			[2320] = { name = "Coarse Thread", sellPrice = 2 },
+			[2678] = { name = "Mild Spices", sellPrice = 2 },
+			[4470] = { name = "Simple Wood", sellPrice = 9 },
 		},
 		bags = { -- by Enum.BagIndex: size, slots[slot] = { id, count }
 			[0] = {
@@ -106,7 +114,7 @@ local function default_state()
 			professionID = 171,
 			name = "Alchemy",
 			recipes = { [2330] = true, [2332] = false, [2329] = true },
-			recipeProfession = { [2330] = 171, [2332] = 171, [2329] = 171 },
+			recipeProfession = { [2330] = 171, [2332] = 171, [2329] = 171, [2386] = 197, [3915] = 197, [8776] = 197 },
 			recipeAbility = { [2330] = 15201, [2332] = 15203, [2329] = 15200 },
 			recipeDifficulty = { [2330] = 2, [2332] = 0, [2329] = 3 },
 		},
@@ -171,6 +179,75 @@ local function default_state()
 			{ currencyID = 3485, name = "Renown", quantity = 12 },
 		},
 		quests = { 783, 7, 54 }, -- completed quest IDs
+		-- The trainer window. open = TRAINER_SHOW was fired by the test; npc is the
+		-- "npc" unit while it is open; type is Enum.TrainerType (2 = Tradeskills);
+		-- filters = the window's service type filters (Blizzard's default hides
+		-- nothing; this one hides "used" to exercise the filter flip). services, in
+		-- list order: spellID (nil: its tooltip is not a spell's), name, type
+		-- ("available" / "unavailable" / "used"), level (required character level),
+		-- skillName + skill (required skill and rank), hasSkill, cost (copper; training
+		-- points at a pet trainer).
+		trainer = {
+			open = false,
+			npc = { guid = "Creature-0-1234-0-1-1346-00002B3C4D", name = "Georgio Bolero", faction = "Alliance" },
+			type = 2,
+			filters = { available = true, unavailable = true, used = false },
+			services = {
+				{
+					spellID = 3911,
+					name = "Journeyman Tailoring",
+					type = "available",
+					level = 10,
+					skillName = "Tailoring",
+					skill = 50,
+					hasSkill = true,
+					cost = 500,
+				},
+				{
+					spellID = 2386,
+					name = "Linen Robe",
+					type = "used",
+					skillName = "Tailoring",
+					skill = 30,
+					hasSkill = true,
+					cost = 50,
+				},
+				{
+					spellID = 3915,
+					name = "Brown Linen Shirt",
+					type = "available",
+					skillName = "Tailoring",
+					skill = 1,
+					hasSkill = true,
+					cost = 10,
+				},
+				{
+					spellID = 8776,
+					name = "Linen Belt",
+					type = "unavailable",
+					skillName = "Tailoring",
+					skill = 75,
+					hasSkill = false,
+					cost = 270,
+				},
+			},
+		},
+		-- The merchant window. open = MERCHANT_SHOW was fired by the test; npc is the
+		-- "npc" unit while it is open (faction nil: UnitFactionGroup returns nothing).
+		-- items, in list order: id, price (copper for `stack` units), stack,
+		-- numAvailable (-1 = unlimited), extendedCost (bool), costItems (number of
+		-- item/currency costs), currencyID (the entry is a currency).
+		merchant = {
+			open = false,
+			npc = { guid = "Creature-0-1234-0-1-1250-00001A2B3C", name = "Tharynn Bouden", faction = "Alliance" },
+			items = {
+				{ id = 2320, price = 10, stack = 1, numAvailable = -1 },
+				{ id = 2678, price = 10, stack = 1, numAvailable = -1 },
+				{ id = 4470, price = 38, stack = 1, numAvailable = 5 },
+				{ id = 18839, price = 0, stack = 1, numAvailable = -1, extendedCost = true, costItems = 1 },
+				{ id = 6948, price = 0, stack = 1, numAvailable = -1 },
+			},
+		},
 	}
 end
 
@@ -376,6 +453,12 @@ function Wow:fire(event, ...)
 	end
 end
 
+-- The game's clocks have millisecond resolution; rounding keeps many fractional
+-- timer steps (0.1 s) from drifting below a whole second.
+local function ms(t)
+	return math.floor(t * 1000 + 0.5) / 1000
+end
+
 --- Advance the clock by `seconds`, running due C_Timer callbacks in order.
 function Wow:advance(seconds)
 	local target = self.state.uptime + seconds
@@ -390,14 +473,22 @@ function Wow:advance(seconds)
 			break
 		end
 		local timer = table.remove(self.timers, best)
-		self.state.time = self.state.time + (timer.at - self.state.uptime)
-		self.state.uptime = timer.at
+		self.state.time = ms(self.state.time + (timer.at - self.state.uptime))
+		self.state.uptime = ms(timer.at)
 		if not timer.cancelled then
 			self:_protected(timer.fn)
 		end
 	end
-	self.state.time = self.state.time + (target - self.state.uptime)
-	self.state.uptime = target
+	self.state.time = ms(self.state.time + (target - self.state.uptime))
+	self.state.uptime = ms(target)
+end
+
+--- Show an item's tooltip, as hovering it or clicking its link does: runs the
+--- TooltipDataProcessor post-calls for item tooltips.
+function Wow:hoverItem(itemID)
+	for _, fn in ipairs(self.tooltipPostCalls[self.env.Enum.TooltipDataType.Item] or {}) do
+		self:_protected(fn, {}, { type = 0, id = itemID, lines = {} })
+	end
 end
 
 --- Type a slash command, e.g. wow:slash("/scry status").

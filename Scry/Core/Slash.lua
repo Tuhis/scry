@@ -15,6 +15,18 @@ commands.status = function()
 			ns.Log:ErrorCount()
 		)
 	)
+	local p = ns.ItemInfo:Progress()
+	print(
+		("Scry item info: walk %s, %d found, %d recorded, %d unchanged, %d pending, %d requested, %d failed"):format(
+			p.walked,
+			p.found,
+			p.recorded,
+			p.unchanged,
+			p.pending,
+			p.requested,
+			p.failed
+		)
+	)
 end
 
 commands.dev = function(arg)
@@ -34,13 +46,21 @@ commands.shot = function()
 	Screenshot()
 end
 
+commands.settings = function()
+	ns.Config:Open()
+end
+commands.options, commands.config = commands.settings, commands.settings
+
 local function help()
-	print("Scry commands: /scry status | selftest | dev on|off | rl | shot")
+	print("Scry: /scry opens the settings. Other commands: /scry status | selftest | dev on|off | rl | shot | help")
 end
 
 SLASH_SCRY1 = "/scry"
 SlashCmdList.SCRY = function(input)
 	local name, arg = strtrim(input or ""):match("^(%S*)%s*(.-)$")
+	if name == "" then
+		name = "settings"
+	end
 	local command = commands[name:lower()]
 	if command then
 		ns.safecall(command, arg)

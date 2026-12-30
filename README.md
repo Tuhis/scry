@@ -13,15 +13,44 @@ its work, and you press `/reload` in game when it asks.
 
 ## Installing (players)
 
-1. Download `Scry-X.Y.Z.zip` from the newest
-   [release](https://github.com/Tuhis/scry/releases/latest).
-2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns\`, so that
-   `AddOns\Scry\Scry.toc` exists. To update, delete the old `Scry` folder first.
-3. Restart the game (a newly added addon is not picked up by `/reload`) and
-   check that Scry is enabled in the AddOns list on the character screen.
+Open **PowerShell** (Start menu, type `powershell`) and paste:
+
+```powershell
+irm https://github.com/Tuhis/scry/releases/latest/download/Install-Scry.ps1 | iex
+```
+
+It finds your World of Warcraft folder, downloads the newest release, checks
+its checksum and installs it into `_forever_\Interface\AddOns\Scry`. Run the
+same line again to update. Prefer double-clicking? Download `Install-Scry.cmd`
+from the [latest release](https://github.com/Tuhis/scry/releases/latest) and
+run it. Options (`-WowDir`, `-Check`, `-Version`, `-Uninstall`, `-Force`,
+`-Yes`) are described in [docs/INSTALLER.md](docs/INSTALLER.md).
+
+After a first install, restart the game (a newly added addon is not picked up
+by `/reload`) and check that Scry is enabled in the AddOns list on the
+character screen.
+
+**By hand:** download `Scry-X.Y.Z.zip` from the
+[latest release](https://github.com/Tuhis/scry/releases/latest) and unzip it
+into `World of Warcraft\_forever_\Interface\AddOns\`, so that
+`AddOns\Scry\Scry.toc` exists. To update, delete the old `Scry` folder first.
 
 Your recorded data lives in `WTF\Account\<account>\SavedVariables\Scry.lua`
 and survives updates; newer versions migrate it automatically.
+
+## Using it (players)
+
+Scry records in the background; there is nothing to do. Type `/scry` to open
+its settings page (also under Options > AddOns > Scry):
+
+- **Turn on combat logging at login** (on by default): starts the game's combat
+  log, as `/combatlog` does, every time you log in, for log analysis tools.
+- **Look up WoW: Forever's items in the background** (on by default): besides
+  the Forever items you come across, Scry asks the server about the ones you
+  have not seen, one per second and never in combat, so apps can show
+  what they are and do.
+
+`/scry help` lists the other commands.
 
 ## Requirements
 

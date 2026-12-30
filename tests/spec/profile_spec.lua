@@ -354,3 +354,127 @@ describe("modules: reputations, currencies, quests, pvp, played", function()
 		assert.same({ total = 360000, thisLevel = 1200, updatedAt = 1700000000 }, c.played)
 	end)
 end)
+
+describe("module: merchants", function()
+	local function open(wow)
+		wow.state.merchant.open = true
+		wow:fire("MERCHANT_SHOW")
+		wow:assertNoErrors()
+	end
+	local function close(wow)
+		wow:fire("MERCHANT_CLOSED")
+		wow.state.merchant.open = false
+	end
+	local GOBLIN = { guid = "Creature-0-1234-0-1-3002-00004D5E6F", name = "Kiknikle", faction = nil }
+
+	it("has no data until a merchant window was opened", function()
+		local wow = login()
+		wow:fire("MERCHANT_UPDATE")
+		wow:advance(1)
+		assert.is_nil(char(wow).merchants)
+	end)
+
+	it("records what the merchant sells for copper alone", function()
+		local wow = login()
+		open(wow)
+		local s = char(wow).merchants
+		assert.same({ [1250] = { faction = "Alliance", map = 1453, seenAt = 1700000000 } }, s.npcs)
+		assert.same({
+			[2320] = { price = 10, stack = 1, npcs = { 1250 } },
+			[2678] = { price = 10, stack = 1, npcs = { 1250 } },
+			[4470] = { price = 38, stack = 1, npcs = { 1250 }, limited = true },
+		}, s.items) -- 18839 (extended cost) and 6948 (price 0) are left out
+		assert.equals(1700000000, s.updatedAt)
+		local names = wow.env.ScryDB.names
+		assert.equals("Tharynn Bouden", names.npcs[1250])
+		assert.equals("Coarse Thread", names.items[2320])
+		assert.equals("Stormwind City", names.maps[1453])
+	end)
+
+	it("skips items with any extended cost or bought as a currency", function()
+		local wow = login()
+		wow.state.merchant.items = {
+			{ id = 2320, price = 10, stack = 1, numAvailable = -1, extendedCost = true, costItems = 1 }, -- gold + token
+			{ id = 2678, price = 10, stack = 1, numAvailable = -1, costItems = 1 },
+			{ id = 4470, price = 10, stack = 1, numAvailable = -1, currencyID = 3485 },
+		}
+		open(wow)
+		assert.same({}, char(wow).merchants.items)
+	end)
+
+	it("merges merchants and visits: one entry per item, highest unit price, sticky limited", function()
+		local wow = login()
+		open(wow)
+		close(wow)
+		wow:advance(60)
+		wow.state.merchant.npc = GOBLIN
+		wow.state.player.zone = 1429
+		wow.state.merchant.items = {
+			{ id = 2320, price = 9, stack = 1, numAvailable = -1 }, -- discounted
+			{ id = 2678, price = 60, stack = 5, numAvailable = -1 }, -- 12 per unit
+			{ id = 4470, price = 38, stack = 1, numAvailable = -1 },
+		}
+		open(wow)
+		local s = char(wow).merchants
+		assert.same({ faction = "Neutral", map = 1429, seenAt = 1700000060 }, s.npcs[3002])
+		assert.equals(1700000000, s.npcs[1250].seenAt)
+		assert.same({
+			[2320] = { price = 10, stack = 1, npcs = { 1250, 3002 } },
+			[2678] = { price = 60, stack = 5, npcs = { 1250, 3002 } },
+			[4470] = { price = 38, stack = 1, npcs = { 1250, 3002 }, limited = true },
+		}, s.items)
+		assert.equals("Kiknikle", wow.env.ScryDB.names.npcs[3002])
+	end)
+
+	it("leaves out the map where the client has none", function()
+		local wow = login()
+		wow.state.player.zone = nil
+		open(wow)
+		assert.same({ faction = "Alliance", seenAt = 1700000000 }, char(wow).merchants.npcs[1250])
+	end)
+
+	it("rescans a list that loads late, only while the window is open", function()
+		local wow = login()
+		local items = wow.state.merchant.items
+		wow.state.merchant.items = {}
+		open(wow)
+		assert.same({}, char(wow).merchants.items)
+		wow.state.merchant.items = items
+		wow:fire("MERCHANT_UPDATE")
+		wow:advance(1)
+		assert.is_table(char(wow).merchants.items[2320])
+		close(wow)
+		wow.state.merchant.open = true -- an update after closing must not be read
+		wow.state.merchant.items = { { id = 2092, price = 50, stack = 1, numAvailable = -1 } }
+		wow:fire("MERCHANT_UPDATE")
+		wow:advance(1)
+		assert.is_nil(char(wow).merchants.items[2092])
+	end)
+
+	it("falls back to the item link when GetMerchantItemID has no ID", function()
+		local wow = login()
+		wow.env.GetMerchantItemID = function() end
+		open(wow)
+		assert.is_table(char(wow).merchants.items[2320])
+	end)
+
+	it("ignores a merchant that is not a creature", function()
+		local wow = login()
+		wow.state.merchant.npc = { guid = "Player-1234-0ABCDEF9", name = "Someone" }
+		open(wow)
+		local s = char(wow).merchants
+		assert.is_true(s == nil or next(s.items) == nil)
+	end)
+
+	it("passes its selftests with a merchant window open and after closing it", function()
+		local wow = login({ dev = true })
+		open(wow)
+		wow:slash("/scry selftest")
+		wow:assertNoErrors()
+		local st = wow.env.ScryDevDB.selftest
+		assert.equals(0, st.failed, require("tests.util").dump(st.results))
+		close(wow)
+		wow:slash("/scry selftest")
+		assert.equals(0, wow.env.ScryDevDB.selftest.failed)
+	end)
+end)

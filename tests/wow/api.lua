@@ -100,6 +100,84 @@ return function(wow, env)
 	env.Screenshot = function()
 		wow.screenshots = wow.screenshots + 1
 	end
+	env.InCombatLockdown = function()
+		return state.inCombat
+	end
+
+	-- Combat log. state.combatLog = { enabled, advanced }. LoggingCombat() with no
+	-- argument returns the current state (Blizzard's /combatlog uses it that way).
+	env.LoggingCombat = function(newState)
+		if newState ~= nil then
+			state.combatLog.enabled = newState and true or false
+		end
+		return state.combatLog.enabled
+	end
+	env.C_ChatInfo = wow:namespace("C_ChatInfo", {
+		IsLoggingCombat = function()
+			return state.combatLog.enabled, state.combatLog.advanced
+		end,
+	})
+
+	-- Blizzard's settings panel (Blizzard_Settings_Shared, plain Lua in the client).
+	-- Only what the addon uses. Registrations land in wow.settingsUI, which belongs to
+	-- one UI session like everything else in env:
+	--   categories = { { name, id, settings = { [variable] = setting }, elements = {...} } }
+	--   opened = list of category IDs passed to Settings.OpenToCategory
+	-- A test "clicks" a checkbox with setting:SetValue(value), as the panel does.
+	local ui = { categories = {}, opened = {}, registered = {} }
+	wow.settingsUI = ui
+	local nextCategoryID = 1000
+	local function element(kind, data)
+		return { kind = kind, data = data }
+	end
+	env.CreateSettingsListSectionHeaderInitializer = function(name, tooltip)
+		return element("header", { name = name, tooltip = tooltip })
+	end
+	env.Settings = wow:namespace("Settings", {
+		VarType = { Boolean = "boolean", String = "string", Number = "number" },
+		Default = { True = true, False = false },
+		RegisterVerticalLayoutCategory = function(name)
+			nextCategoryID = nextCategoryID + 1
+			local category = { name = name, id = nextCategoryID, settings = {}, elements = {} }
+			function category:GetID()
+				return self.id
+			end
+			local layout = {}
+			function layout:AddInitializer(initializer)
+				table.insert(category.elements, initializer)
+			end
+			ui.categories[#ui.categories + 1] = category
+			return category, layout
+		end,
+		RegisterProxySetting = function(category, variable, variableType, name, defaultValue, getValue, setValue)
+			assert(not category.settings[variable], "duplicate setting variable " .. variable)
+			assert(type(defaultValue) == variableType, "default value does not match the setting's type")
+			local setting = { variable = variable, name = name, defaultValue = defaultValue }
+			function setting:GetValue()
+				return getValue()
+			end
+			function setting:SetValue(value)
+				setValue(value)
+			end
+			category.settings[variable] = setting
+			return setting
+		end,
+		CreateCheckbox = function(category, setting, tooltip)
+			local e = element("checkbox", { setting = setting, tooltip = tooltip })
+			table.insert(category.elements, e)
+			return e
+		end,
+		RegisterAddOnCategory = function(category)
+			ui.registered[category.id] = category
+		end,
+		OpenToCategory = function(categoryID)
+			assert(
+				ui.registered[categoryID],
+				"OpenToCategory: category " .. tostring(categoryID) .. " is not registered"
+			)
+			ui.opened[#ui.opened + 1] = categoryID
+		end,
+	})
 	env.SlashCmdList = {}
 	env.CreateFrame = function(frameType, name)
 		return wow:_createFrame(frameType, name)
@@ -126,16 +204,25 @@ return function(wow, env)
 		return state.realm.normalized
 	end
 
-	-- Units (only "player" is modelled so far) -----------------------------------
+	-- Units ("player", and "npc" while the merchant or trainer window is open) ----
 	local function player(unit)
 		return unit == "player" and state.player or nil
 	end
+	local function npc(unit)
+		if unit ~= "npc" then
+			return nil
+		end
+		if state.merchant.open then
+			return state.merchant.npc
+		end
+		return state.trainer.open and state.trainer.npc or nil
+	end
 	env.UnitName = function(unit)
-		local p = player(unit)
+		local p = player(unit) or npc(unit)
 		return p and p.name, nil
 	end
 	env.UnitGUID = function(unit)
-		local p = player(unit)
+		local p = player(unit) or npc(unit)
 		return p and p.guid
 	end
 	env.UnitClass = function(unit)
@@ -150,9 +237,12 @@ return function(wow, env)
 			return p.race.name, p.race.token, p.race.id
 		end
 	end
+	-- An Alliance merchant returned "Alliance", "Alliance" in game (2026-12-01).
+	-- UNCERTAIN: what the client returns for a neutral NPC (nothing or "Neutral");
+	-- the stub returns nothing when npc.faction is nil.
 	env.UnitFactionGroup = function(unit)
-		local p = player(unit)
-		if p then
+		local p = player(unit) or npc(unit)
+		if p and p.faction then
 			return p.faction, p.faction
 		end
 	end
@@ -216,7 +306,20 @@ return function(wow, env)
 		BankType = { Character = 0, Guild = 1, Account = 2 },
 		SpellBookSpellBank = { Player = 0, Pet = 1 },
 		TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 },
+		TrainerType = { General = 0, TalentsObsolete = 1, Tradeskills = 2, Pet = 3 },
 		SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
+		TooltipDataType = { Item = 0, Spell = 1, Unit = 2 },
+		TooltipDataLineType = {
+			None = 0,
+			Blank = 1,
+			SellPrice = 11,
+			ItemBinding = 20,
+			EquipSlot = 21,
+			ItemName = 22,
+			ItemLevel = 31,
+			UsageRequirement = 43,
+			ItemSpellTriggerOnEquip = 45,
+		},
 	}
 	env.Constants = {
 		LegacyConsts = {
@@ -272,33 +375,251 @@ return function(wow, env)
 			end
 		end,
 	})
+	-- state.items[itemID] also drives the item info APIs; every field is optional:
+	--   quality (nil: GetItemInfo returns 1, GetItemQualityByID nil), itemLevel, minLevel,
+	--   equipLoc (nil: "INVTYPE_NON_EQUIP_IGNORE", what Forever returned for every item
+	--   not worn, seen in game 2026-12-05), classID, subclassID, bindType, stats (GetItemStats table),
+	--   lines (C_TooltipInfo lines: { leftText, leftColor = {r,g,b}, rightText, rightColor, type }),
+	--   cached = false (data not loaded yet), hidden = true (the client knows the ID,
+	--   the server never gives it data: encrypted until revealed).
+	local function itemOfLink(link)
+		local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+		return id and state.items[id]
+	end
+	local function cached(item)
+		return item and item.cached ~= false and not item.hidden
+	end
 	env.C_Item = wow:namespace("C_Item", {
 		GetItemInfo = function(itemID) -- nothing until the item data is cached
 			local item = state.items[itemID]
-			if item and item.cached ~= false then
+			if cached(item) then
 				local name = item.name or ("Item " .. itemID)
 				return name,
 					"|Hitem:" .. itemID .. "|h[" .. name .. "]|h",
-					1,
-					1,
-					0,
+					item.quality or 1,
+					item.itemLevel or 1,
+					item.minLevel or 0,
 					"Misc",
 					"Junk",
 					20,
-					"",
+					item.equipLoc or "INVTYPE_NON_EQUIP_IGNORE",
 					134400,
 					item.sellPrice,
-					15,
-					0,
-					0,
+					item.classID or 15,
+					item.subclassID or 0,
+					item.bindType or 0,
 					0,
 					nil,
 					false,
 					""
 			end
 		end,
+		-- From client data: answers for every item the client knows, cached or not.
+		GetItemInfoInstant = function(itemID)
+			local item = state.items[itemID]
+			if item then
+				return itemID,
+					"Misc",
+					"Junk",
+					item.equipLoc or "INVTYPE_NON_EQUIP_IGNORE",
+					134400,
+					item.classID or 15,
+					item.subclassID or 0
+			end
+		end,
+		IsItemDataCachedByID = function(itemID)
+			return cached(state.items[itemID]) and true or false
+		end,
+		GetItemQualityByID = function(itemID)
+			local item = state.items[itemID]
+			return cached(item) and item.quality or nil
+		end,
+		-- UNCERTAIN: whether the client returns nothing or {} for an item without stats.
+		GetItemStats = function(link)
+			local item = itemOfLink(link)
+			if cached(item) and item.stats then
+				local copy = {}
+				for k, v in pairs(item.stats) do
+					copy[k] = v
+				end
+				return copy
+			end
+		end,
 		RequestLoadItemDataByID = function(itemID)
 			wow.itemRequests[#wow.itemRequests + 1] = itemID
+		end,
+	})
+	local function colorOf(c)
+		return c and { r = c[1], g = c[2], b = c[3] } or nil
+	end
+	env.C_TooltipInfo = wow:namespace("C_TooltipInfo", {
+		GetItemByID = function(itemID)
+			local item = state.items[itemID]
+			if not item then
+				return nil
+			end
+			local lines = {}
+			if not cached(item) then
+				lines[1] =
+					{ leftText = "Retrieving item information", leftColor = colorOf({ 1, 0.125, 0.125 }), type = 0 }
+			elseif item.lines then
+				for i, l in ipairs(item.lines) do
+					lines[i] = {
+						leftText = l.leftText,
+						leftColor = colorOf(l.leftColor),
+						rightText = l.rightText,
+						rightColor = colorOf(l.rightColor),
+						type = l.type or 0,
+						price = l.price,
+					}
+				end
+			else
+				lines[1] = { leftText = item.name or ("Item " .. itemID), leftColor = colorOf({ 1, 1, 1 }), type = 22 }
+			end
+			return { type = 0, id = itemID, lines = lines }
+		end,
+	})
+	-- Blizzard Lua (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua). Post-calls
+	-- land in wow.tooltipPostCalls[tooltipType]; wow:hoverItem(itemID) runs them.
+	wow.tooltipPostCalls = {}
+	env.TooltipDataProcessor = {
+		AddTooltipPostCall = function(tooltipType, fn)
+			wow.tooltipPostCalls[tooltipType] = wow.tooltipPostCalls[tooltipType] or {}
+			table.insert(wow.tooltipPostCalls[tooltipType], fn)
+		end,
+	}
+	env.NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 } -- a ColorMixin in game
+	-- Secret values (restricted situations): state.secretValues[value] = true.
+	env.issecretvalue = function(value)
+		return state.secretValues[value] == true
+	end
+	-- Loot window: state.loot = list of item links (false for a coin slot).
+	-- Loot rolls: state.lootRolls[rollID] = item link.
+	env.GetNumLootItems = function()
+		return #state.loot
+	end
+	env.GetLootSlotLink = function(slot)
+		return state.loot[slot] or nil
+	end
+	env.GetLootRollItemLink = function(rollID)
+		return state.lootRolls[rollID]
+	end
+	-- Trainer window: state.trainer (see default_state). As in the client, the
+	-- service list holds only the services whose type (available / unavailable /
+	-- used) passes the window's filters, and a filter change rebuilds it at once and
+	-- fires TRAINER_UPDATE (a SynchronousEvent). UNCERTAIN in game: that the list
+	-- refills synchronously; a selftest checks it.
+	local function trainerServices()
+		local t, list = state.trainer, {}
+		if t.open then
+			for _, service in ipairs(t.services) do
+				if t.filters[service.type] then
+					list[#list + 1] = service
+				end
+			end
+		end
+		return list
+	end
+	local function trainerService(index)
+		return trainerServices()[index]
+	end
+	env.GetNumTrainerServices = function()
+		return #trainerServices()
+	end
+	-- name, serviceType, texture, reqLevel, serviceSubText, category (Blizzard_TrainerUI.lua)
+	env.GetTrainerServiceInfo = function(index)
+		local service = trainerService(index)
+		if service then
+			return service.name, service.type, 136243, service.level or 0, service.subText or "", service.category
+		end
+	end
+	-- moneyCost (training points at a pet trainer), isProfession
+	env.GetTrainerServiceCost = function(index)
+		local service = trainerService(index)
+		if service then
+			return service.cost or 0, service.isProfession or false
+		end
+	end
+	-- skill name (localized), rank, whether the player meets it; nothing without a skill requirement
+	env.GetTrainerServiceSkillReq = function(index)
+		local service = trainerService(index)
+		if service and service.skillName then
+			return service.skillName, service.skill, service.hasSkill or false
+		end
+	end
+	env.GetTrainerServiceTypeFilter = function(filter)
+		return state.trainer.filters[filter] and true or false
+	end
+	env.SetTrainerServiceTypeFilter = function(filter, enable)
+		state.trainer.filters[filter] = enable and true or false
+		wow.trainerFilterChanges = (wow.trainerFilterChanges or 0) + 1
+		wow:fire("TRAINER_UPDATE")
+	end
+	env.C_Trainer = wow:namespace("C_Trainer", {
+		GetTrainerType = function()
+			return state.trainer.type
+		end,
+	})
+	-- The service's tooltip data. ASSUMED (not verified in game): a Spell tooltip
+	-- whose id is the spell taught. service.spellID = nil gives a non-spell tooltip.
+	env.C_TooltipInfo.GetTrainerService = function(index)
+		local service = trainerService(index)
+		if service then
+			if not service.spellID then
+				return { type = env.Enum.TooltipDataType.Item, id = 0, lines = {} }
+			end
+			return {
+				type = env.Enum.TooltipDataType.Spell,
+				id = service.spellID,
+				lines = { { leftText = service.name, type = 0 } },
+			}
+		end
+	end
+
+	-- Merchant window: state.merchant (see default_state). The list reads as empty
+	-- while no merchant is open.
+	local function merchantItem(index)
+		local m = state.merchant
+		return m.open and m.items[index] or nil
+	end
+	env.GetMerchantNumItems = function()
+		return state.merchant.open and #state.merchant.items or 0
+	end
+	env.GetMerchantItemID = function(index)
+		local item = merchantItem(index)
+		return item and item.id
+	end
+	env.GetMerchantItemLink = function(index)
+		local item = merchantItem(index)
+		if item then
+			local data = state.items[item.id]
+			local name = data and data.name or ("Item " .. item.id)
+			return "|cffffffff|Hitem:" .. item.id .. "::::::::80:::::|h[" .. name .. "]|h|r"
+		end
+	end
+	env.GetMerchantItemCostInfo = function(index) -- number of item/currency costs
+		local item = merchantItem(index)
+		return item and item.costItems or 0
+	end
+	env.C_MerchantFrame = wow:namespace("C_MerchantFrame", {
+		GetItemInfo = function(index) -- MerchantItemInfo; nothing past the list
+			local item = merchantItem(index)
+			if item then
+				local data = state.items[item.id]
+				return {
+					name = data and data.cached ~= false and data.name or nil,
+					texture = 134400,
+					price = item.price,
+					stackCount = item.stack,
+					numAvailable = item.numAvailable,
+					isPurchasable = true,
+					isUsable = true,
+					hasExtendedCost = item.extendedCost or false,
+					currencyID = item.currencyID,
+					spellID = nil,
+					isQuestStartItem = false,
+				}
+			end
 		end,
 	})
 	env.C_Bank = wow:namespace("C_Bank", {

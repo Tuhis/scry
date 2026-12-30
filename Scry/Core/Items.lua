@@ -12,6 +12,7 @@ local unnamed = {}
 
 --- Record the item's name in ScryDB.names, now or when the client has loaded it.
 function Items:Name(itemID)
+	ns.ItemInfo:See(itemID)
 	local name = C_Item.GetItemInfo(itemID)
 	if name then
 		ns.DB:Name("items", itemID, name)
@@ -55,6 +56,7 @@ function Items:Record(section, bagIDs)
 			local info = C_Container.GetContainerItemInfo(bagID, slot)
 			if info and info.itemID then
 				items[info.itemID] = (items[info.itemID] or 0) + (info.stackCount or 1)
+				ns.ItemInfo:See(info.itemID)
 			else
 				free = free + 1
 			end

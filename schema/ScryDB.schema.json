@@ -9,7 +9,7 @@
   "properties": {
     "schemaVersion": {
       "description": "Bumped on every breaking change to this schema.",
-      "const": 2
+      "const": 3
     },
     "meta": { "$ref": "#/$defs/meta" },
     "names": { "$ref": "#/$defs/names" },
@@ -27,6 +27,7 @@
       "minimum": 0
     },
     "count": { "type": "integer", "minimum": 0 },
+    "rgb": { "description": "Colour as six lowercase hex digits, rrggbb.", "type": "string", "pattern": "^[0-9a-f]{6}$" },
     "idKeys": { "description": "Keys are numeric game IDs.", "pattern": "^[0-9]+$" },
     "meta": {
       "type": "object",
@@ -48,21 +49,22 @@
       "description": "Display names for the IDs used elsewhere in this file, in the game client's language. Shared by all characters; a name is added when the addon first sees the ID and the client knows its name, so an ID can be missing here.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["locale", "items", "spells", "skills", "factions", "currencies", "achievements", "traitNodes", "maps", "specs", "quests", "skillLineAbilities"],
+      "required": ["locale", "items", "spells", "skills", "factions", "currencies", "achievements", "traitNodes", "maps", "specs", "quests", "npcs", "skillLineAbilities"],
       "properties": {
         "locale": { "description": "Client language of the names, e.g. \"enUS\". All names are dropped and collected again when it changes.", "type": "string" },
-        "items": { "description": "Item ID -> item name (bags, bank, equipment).", "$ref": "#/$defs/nameMap" },
-        "spells": { "description": "Spell ID -> spell name (spellbook spells and profession recipes).", "$ref": "#/$defs/nameMap" },
+        "items": { "description": "Item ID -> item name (bags, bank, equipment, merchants).", "$ref": "#/$defs/nameMap" },
+        "spells": { "description": "Spell ID -> spell name (spellbook spells, profession recipes, what trainers teach).", "$ref": "#/$defs/nameMap" },
         "skills": { "description": "Skill line ID -> name (skills, professions).", "$ref": "#/$defs/nameMap" },
         "factions": { "description": "Faction ID -> name (reputations).", "$ref": "#/$defs/nameMap" },
         "currencies": { "description": "Currency ID -> name.", "$ref": "#/$defs/nameMap" },
         "achievements": { "description": "Achievement ID -> name (Legacy Challenges).", "$ref": "#/$defs/nameMap" },
         "traitNodes": { "description": "Trait node ID -> name (talents and Legacy trees).", "$ref": "#/$defs/nameMap" },
-        "maps": { "description": "UI map ID -> zone name (character.zone).", "$ref": "#/$defs/nameMap" },
+        "maps": { "description": "UI map ID -> zone name (character.zone, merchants.npcs[].map, trainers.npcs[].map).", "$ref": "#/$defs/nameMap" },
         "specs": { "description": "Specialization ID -> name (talents.specID).", "$ref": "#/$defs/nameMap" },
         "quests": { "description": "Quest ID -> title (quests.completed).", "$ref": "#/$defs/nameMap" },
+        "npcs": { "description": "NPC ID -> name (merchants.npcs, merchants.items[].npcs, trainers.npcs, trainers.spells[].npcs).", "$ref": "#/$defs/nameMap" },
         "skillLineAbilities": {
-          "description": "Recipe spell ID (professions.known[].recipes) -> skill line ability ID, the ID Battle.net's game data API uses for the recipe (/data/wow/recipe/{id}). Not text: static game data, kept when the locale changes. Filled while a profession window is open, so an ID can be missing.",
+          "description": "Recipe spell ID (professions.known[].recipes, trainers.spells) -> skill line ability ID, the ID Battle.net's game data API uses for the recipe (/data/wow/recipe/{id}). Not text: static game data, kept when the locale changes. Filled while a profession or trainer window is open, so an ID can be missing.",
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/idKeys" },
           "additionalProperties": { "type": "integer", "minimum": 1 }
@@ -73,6 +75,9 @@
       "description": "Per-character data: one section per addon module, each with its own updatedAt. Every section is optional.",
       "type": "object",
       "additionalProperties": false,
+      "patternProperties": {
+        "^itemInfo_[0-9]+$": { "description": "WoW: Forever's own items with IDs from N * 1000 to N * 1000 + 999, for the section itemInfo_N.", "$ref": "#/$defs/itemInfo" }
+      },
       "properties": {
         "character": { "$ref": "#/$defs/character" },
         "money": { "$ref": "#/$defs/money" },
@@ -80,6 +85,8 @@
         "bank": { "description": "Items in the character's bank tabs. Snapshot of the last bank visit.", "$ref": "#/$defs/itemContainer" },
         "skills": { "$ref": "#/$defs/skills" },
         "professions": { "$ref": "#/$defs/professions" },
+        "merchants": { "$ref": "#/$defs/merchants" },
+        "trainers": { "$ref": "#/$defs/trainers" },
         "spells": { "$ref": "#/$defs/spells" },
         "legacy": { "$ref": "#/$defs/legacy" },
         "equipment": { "$ref": "#/$defs/equipment" },
@@ -201,6 +208,144 @@
                 "additionalProperties": { "enum": ["optimal", "medium", "easy", "trivial"] }
               },
               "scannedAt": { "description": "When this profession's window was last read.", "$ref": "#/$defs/timestamp" }
+            }
+          }
+        },
+        "updatedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "itemInfo": {
+      "description": "What WoW: Forever's own items (item ID 25000 and up) are and do, as the game client knows them: items the character came across plus items looked up in the background, in sections of 1000 item IDs (itemInfo_N). Game data rather than character state. Entries are added and updated, never removed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locale", "items", "updatedAt"],
+      "properties": {
+        "locale": { "description": "Client language of name and lines, e.g. \"enGB\". The items are dropped and collected again when it changes.", "type": "string", "pattern": "^[a-z]{2}[A-Z]{2}$" },
+        "items": {
+          "description": "Item ID (25000 and up) -> what the game says about it. Written only once the client has the item's data.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/idKeys" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "itemLevel", "classID", "subclassID", "bindType", "stats", "lines", "seenAt"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "quality": { "description": "Enum.ItemQuality: 0 Poor, 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Artifact, 7 Heirloom, 8 WoW Token. Absent when the client reported none.", "type": "integer", "minimum": 0 },
+              "itemLevel": { "type": "integer", "minimum": 0 },
+              "requiredLevel": { "description": "Absent when there is none.", "type": "integer", "minimum": 1 },
+              "classID": { "description": "Item class (Enum.ItemClass), e.g. 2 weapon, 4 armor. -1 for an item without a class, such as the WoW Token.", "type": "integer", "minimum": -1 },
+              "subclassID": { "description": "Item subclass within classID, e.g. armor 1 cloth, 2 leather, 3 mail, 4 plate. -1 when classID is -1.", "type": "integer", "minimum": -1 },
+              "equipLoc": { "description": "Inventory type token, e.g. \"INVTYPE_SHOULDER\". Absent for items that are not worn.", "type": "string", "pattern": "^INVTYPE_[A-Z0-9_]+$" },
+              "bindType": { "description": "Enum.ItemBind, as C_Item.GetItemInfo returns it: 0 none, 1 on pickup, 2 on equip, 3 on use, 4 quest.", "type": "integer", "minimum": 0 },
+              "sellPrice": { "description": "Copper a vendor pays for one. Absent when it cannot be sold.", "type": "integer", "minimum": 1 },
+              "stats": {
+                "description": "C_Item.GetItemStats: locale-independent stat token (e.g. ITEM_MOD_STAMINA_SHORT, RESISTANCE0_NAME for armor) -> amount. Empty for an item without stats.",
+                "type": "object",
+                "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" },
+                "additionalProperties": { "type": "number" }
+              },
+              "lines": {
+                "description": "The tooltip as the game draws it for the recording character, in order. Lines without text and the sell price line are left out.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["left"],
+                  "properties": {
+                    "left": { "description": "Left text; \"\" when the line has only a right text.", "type": "string" },
+                    "leftColor": { "description": "rrggbb; absent for white.", "$ref": "#/$defs/rgb" },
+                    "right": { "description": "Right text. Absent when empty.", "type": "string", "minLength": 1 },
+                    "rightColor": { "description": "rrggbb; absent for white or without a right text.", "$ref": "#/$defs/rgb" }
+                  }
+                }
+              },
+              "seenAt": { "description": "When this entry was last written: first recorded, or the item's data changed.", "$ref": "#/$defs/timestamp" }
+            }
+          }
+        },
+        "updatedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "merchants": {
+      "description": "What merchants sell for copper alone, as seen by this character. Recorded only while a merchant window is open; grows with every merchant visited (entries are added and updated, never removed).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["npcs", "items", "updatedAt"],
+      "properties": {
+        "npcs": {
+          "description": "Merchant NPC ID -> where and when this character last saw it.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/idKeys" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["faction", "seenAt"],
+            "properties": {
+              "faction": { "description": "The merchant's faction: Neutral when the client reports none.", "enum": ["Alliance", "Horde", "Neutral"] },
+              "map": { "description": "UI map ID of the zone the character was in. Absent where the client has no map.", "type": "integer" },
+              "seenAt": { "description": "Last time this merchant's window was read.", "$ref": "#/$defs/timestamp" }
+            }
+          }
+        },
+        "items": {
+          "description": "Item ID -> its merchant price. One entry per item, however many merchants sell it. Items with an extended cost (honor, tokens, items, currencies) or a price of 0 are left out.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/idKeys" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["price", "stack", "npcs"],
+            "properties": {
+              "price": { "description": "Copper for `stack` units, as the merchant window shows it. When merchants or visits differ, the highest price per unit seen (a reputation discount lowers what one character sees).", "type": "integer", "minimum": 1 },
+              "stack": { "description": "Units bought for `price`.", "type": "integer", "minimum": 1 },
+              "npcs": { "description": "IDs of the merchants seen selling it (keys of npcs), ascending.", "type": "array", "minItems": 1, "items": { "type": "integer" } },
+              "limited": { "description": "true: some merchant had it in limited supply on some visit. Absent otherwise.", "const": true }
+            }
+          }
+        },
+        "updatedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "trainers": {
+      "description": "What trainers teach (profession recipes and rank-ups, class spells, pet skills), as seen by this character. Recorded only while a trainer window is open; grows with every trainer visited (entries are added and updated, never removed).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["npcs", "spells", "updatedAt"],
+      "properties": {
+        "npcs": {
+          "description": "Trainer NPC ID -> where and when this character last saw it.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/idKeys" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["faction", "complete", "seenAt"],
+            "properties": {
+              "faction": { "description": "The trainer's faction: Neutral when the client reports none.", "enum": ["Alliance", "Horde", "Neutral"] },
+              "map": { "description": "UI map ID of the zone the character was in. Absent where the client has no map.", "type": "integer" },
+              "type": { "description": "Enum.TrainerType of the trainer: general (class trainers), tradeskills (profession trainers), pet. Absent for any other value.", "enum": ["general", "tradeskills", "pet"] },
+              "complete": { "description": "true: the last read saw every service (all of the window's Available/Unavailable/Used filters were on while reading). false: some services may be missing.", "type": "boolean" },
+              "seenAt": { "description": "Last time this trainer's window was read.", "$ref": "#/$defs/timestamp" }
+            }
+          }
+        },
+        "spells": {
+          "description": "Spell ID taught -> its requirements and cost. One entry per spell, however many trainers teach it.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/idKeys" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["npcs"],
+            "properties": {
+              "cost": { "description": "Copper, as the trainer window shows it (0 = free). When trainers or visits differ, the highest seen (a reputation discount lowers what one character sees). Absent at pet trainers.", "type": "integer", "minimum": 0 },
+              "trainingPoints": { "description": "Pet training points, at a pet trainer (instead of cost).", "type": "integer", "minimum": 0 },
+              "level": { "description": "Required character level (pet level at a pet trainer). Absent when 1 or none.", "type": "integer", "minimum": 2 },
+              "skill": { "description": "Required skill rank in the profession (skillLine when known). Absent when none.", "type": "integer", "minimum": 1 },
+              "skillLine": { "description": "Profession (skill line) ID of a recipe, as professions.known keys it. Absent for anything the client does not report as a recipe (rank-ups, class spells).", "type": "integer", "minimum": 1 },
+              "npcs": { "description": "IDs of the trainers seen teaching it (keys of npcs), ascending.", "type": "array", "minItems": 1, "items": { "type": "integer" } }
             }
           }
         },

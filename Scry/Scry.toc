@@ -2,9 +2,9 @@
 ## Title: Scry
 ## Notes: Exports character data to SavedVariables for external apps.
 # x-release-please-start-version
-## Version: 0.1.1
+## Version: 1.1.0
 # x-release-please-end
-## SavedVariables: ScryDB, ScryDevDB
+## SavedVariables: ScryDB, ScryDevDB, ScrySettings, ScryCache
 
 BuildInfo.lua
 Core/Init.lua
@@ -13,6 +13,8 @@ Core/DB.lua
 Core/Items.lua
 Core/Traits.lua
 Core/SelfTest.lua
+Core/Config.lua
+Core/CombatLog.lua
 Core/Slash.lua
 Modules/Character.lua
 Modules/Money.lua
@@ -20,6 +22,9 @@ Modules/Bags.lua
 Modules/Bank.lua
 Modules/Skills.lua
 Modules/Professions.lua
+Modules/Merchants.lua
+Modules/Trainers.lua
+Modules/ItemInfo.lua
 Modules/Spells.lua
 Modules/Legacy.lua
 Modules/Equipment.lua

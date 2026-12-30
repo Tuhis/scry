@@ -174,6 +174,23 @@ def step_typecheck():
     return 0, ""
 
 
+PWSH = ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]
+
+
+def step_installer_lint():
+    return run(PWSH + [
+        "$r = Invoke-ScriptAnalyzer -Path installer -Recurse -Settings installer/PSScriptAnalyzerSettings.psd1;"
+        " if ($r) { $r | Format-Table -AutoSize -Wrap ScriptName, Line, RuleName, Message | Out-String -Width 220; exit 1 }"
+    ])
+
+
+def step_installer_test():
+    return run(PWSH + [
+        "$c = New-PesterConfiguration; $c.Run.Path = 'tests/installer'; $c.Run.Exit = $true;"
+        " $c.Output.Verbosity = 'Normal'; $c.Output.RenderMode = 'Plaintext'; Invoke-Pester -Configuration $c"
+    ])
+
+
 def run_steps(steps):
     failed = []
     for name, fn in steps:
@@ -202,6 +219,8 @@ def cmd_check(args):
         ("test: busted against the offline WoW environment", step_test),
         ("contract: golden SavedVariables match the schema", step_contract),
         ("typecheck: lua-language-server + WoW annotations", step_typecheck),
+        ("installer: PSScriptAnalyzer, Windows PowerShell 5.1 compatible", step_installer_lint),
+        ("installer: Pester tests", step_installer_test),
     ]
     failed = run_steps(steps)
     if failed:
